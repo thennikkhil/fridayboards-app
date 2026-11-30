@@ -42,10 +42,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         people: b.ownerId === user.id ? [user.name[0].toUpperCase()] : [],
       }
     })
-  const dateLabel = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }).replace(",", ",").toUpperCase()
   return (
     <Dashboard
-      data={{ user: { id: user.id, name: user.name, email: user.email, emailVerified: user.emailVerified }, workspaces: list, current, boards: cards, view, dateLabel, recycleBin }}
+      data={{ user: { id: user.id, name: user.name, email: user.email, emailVerified: user.emailVerified }, workspaces: list, current, boards: cards, view, recycleBin }}
     />
   )
 }
