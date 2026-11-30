@@ -8,16 +8,40 @@ import { connectDb } from "@/lib/db"
 import { deleteBoardFiles } from "@/lib/files"
 import { Board, Favorite, Membership, Workspace } from "@/lib/models"
 import type { BoardDoc, MembershipDoc } from "@/lib/models/types"
-import { createWorkspaceFor, getWorkspaces, isMember, requireUser } from "@/lib/session"
+import { createWorkspaceFor, getMemberWorkspace, getWorkspaces, isMember, requireUser } from "@/lib/session"
+import { spaceIcons, type SpaceIcon } from "@/lib/space-icons"
 
 const title = z.string().trim().min(1).max(80)
+const OBJECT_ID = /^[0-9a-f]{24}$/
 
 async function boardAccess(boardId: string) {
   const user = await requireUser()
   await connectDb()
   const board = await Board.findById(boardId).lean<BoardDoc>()
-  if (!board || !(await isMember(user.id, board.workspaceId))) throw new Error("Not allowed")
+  const workspace = board && await getMemberWorkspace(user.id, board.workspaceId)
+  if (!board || !workspace) throw new Error("Not allowed")
   return { user, board }
+}
+
+async function ownedWorkspace(id: string) {
+  const user = await requireUser()
+  const workspace = OBJECT_ID.test(id) && await getMemberWorkspace(user.id, id)
+  if (!workspace || workspace.ownerId !== user.id) throw new Error("Only the space owner can change its settings")
+  return { _id: id, ownerId: user.id, deletedAt: null }
+}
+
+export async function updateSpaceSettings(id: string, name: string, icon: SpaceIcon) {
+  const filter = await ownedWorkspace(id)
+  await Workspace.updateOne(filter, { $set: { name: title.parse(name), icon: z.enum(spaceIcons).parse(icon) } })
+  revalidatePath("/dashboard")
+}
+
+export async function deleteSpace(id: string) {
+  const filter = await ownedWorkspace(id)
+  await Workspace.updateOne(filter, { $set: { deletedAt: new Date() } })
+  const jar = await cookies()
+  if (jar.get("ws")?.value === id) jar.delete("ws")
+  revalidatePath("/dashboard")
 }
 
 export async function createWorkspace(name: string) {
@@ -54,6 +78,33 @@ export async function renameBoard(id: string, t: string) {
   revalidatePath("/dashboard")
 }
 
+export async function updateBoardThumbnail(id: string, formData: FormData | null) {
+  const { user, board } = await boardAccess(id)
+  if (board.ownerId !== user.id) throw new Error("Only the board owner can change its thumbnail")
+
+  const filter = { _id: board._id, ownerId: user.id }
+  if (formData === null) {
+    await Board.updateOne(filter, { $unset: { thumbnailData: 1, thumbnailVersion: 1 } })
+  } else {
+    const file = formData.get("thumbnail")
+    if (!(file instanceof File) || file.type !== "image/webp" || file.size < 20 || file.size > 200 * 1024) {
+      throw new Error("Invalid thumbnail")
+    }
+    const bytes = Buffer.from(await file.arrayBuffer())
+    if (
+      bytes.toString("ascii", 0, 4) !== "RIFF" ||
+      bytes.toString("ascii", 8, 12) !== "WEBP" ||
+      bytes.readUInt32LE(4) !== bytes.length - 8
+    ) {
+      throw new Error("Invalid WebP image")
+    }
+    await Board.updateOne(filter, {
+      $set: { thumbnailData: bytes.toString("base64"), thumbnailVersion: nanoid() },
+    })
+  }
+  revalidatePath("/dashboard")
+}
+
 export async function deleteBoard(id: string) {
   const { user, board } = await boardAccess(id)
   const ws = await Membership.findOne({ workspaceId: board.workspaceId, userId: user.id }).lean<MembershipDoc>()
@@ -70,13 +121,11 @@ export async function toggleFavorite(id: string) {
   revalidatePath("/dashboard")
 }
 
-const OBJECT_ID = /^[0-9a-f]{24}$/
-
 /** Called from the join confirmation page (a POST), never from a plain GET. */
 export async function joinWorkspace(code: string, boardId?: string) {
   const user = await requireUser()
   await connectDb()
-  const ws = await Workspace.findOne({ inviteCode: code }).lean<{ _id: unknown }>()
+  const ws = await Workspace.findOne({ inviteCode: code, deletedAt: null }).lean<{ _id: unknown }>()
   if (!ws) redirect("/dashboard")
   const workspaceId = String(ws._id)
   await Membership.updateOne({ workspaceId, userId: user.id }, { $setOnInsert: { role: "member" } }, { upsert: true })
@@ -91,7 +140,7 @@ export async function rotateInviteCode(workspaceId: string) {
   const m = await Membership.findOne({ workspaceId, userId: user.id }).lean<MembershipDoc>()
   if (m?.role !== "owner") throw new Error("Only the workspace owner can rotate the invite link")
   const inviteCode = nanoid(10)
-  await Workspace.updateOne({ _id: workspaceId }, { inviteCode })
+  await Workspace.updateOne({ _id: workspaceId, deletedAt: null }, { inviteCode })
   revalidatePath("/dashboard")
   return inviteCode
 }

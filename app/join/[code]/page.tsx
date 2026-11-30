@@ -29,7 +29,7 @@ export default async function JoinPage({
   }
 
   await connectDb()
-  const ws = await Workspace.findOne({ inviteCode: code }).select("name").lean<{ name: string }>()
+  const ws = await Workspace.findOne({ inviteCode: code, deletedAt: null }).select("name").lean<{ name: string }>()
   if (!ws) redirect("/dashboard")
 
   async function accept() {

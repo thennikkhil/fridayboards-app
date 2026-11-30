@@ -56,6 +56,34 @@ const HINTS: Record<string, string> = {
 };
 
 export function Whiteboard(props: Props) {
+  const { id } = props.board;
+  useEffect(() => {
+    const controller = new AbortController();
+    let checking = false;
+    async function checkSpace() {
+      if (checking || document.hidden) return;
+      checking = true;
+      try {
+        const response = await fetch(`/api/boards/${id}/space-status`, { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        if (response.status === 404) {
+          window.location.replace('/dashboard');
+        }
+      } catch {
+        // Retry temporary network failures on the next check.
+      } finally {
+        checking = false;
+      }
+    }
+    const timer = window.setInterval(checkSpace, 20_000);
+    document.addEventListener('visibilitychange', checkSpace);
+    void checkSpace();
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', checkSpace);
+    };
+  }, [id]);
   return (
     <LiveblocksProvider authEndpoint="/api/liveblocks-auth">
       <RoomProvider

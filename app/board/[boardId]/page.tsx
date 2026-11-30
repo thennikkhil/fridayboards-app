@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation"
 import { connectDb } from "@/lib/db"
-import { Board, Workspace } from "@/lib/models"
-import { getUser, isMember } from "@/lib/session"
+import { Board } from "@/lib/models"
+import { getMemberWorkspace, getUser } from "@/lib/session"
 import { Whiteboard } from "@/components/whiteboard"
 
 export const dynamic = "force-dynamic"
@@ -13,8 +13,8 @@ export default async function BoardPage({ params }: { params: Promise<{ boardId:
   await connectDb()
   const board = await Board.findById(boardId).lean<any>().catch(() => null)
   if (!board) notFound()
-  if (!(await isMember(user.id, board.workspaceId))) redirect("/dashboard")
-  const ws = await Workspace.findById(board.workspaceId).lean<any>()
+  const ws = await getMemberWorkspace(user.id, board.workspaceId)
+  if (!ws) redirect("/dashboard")
   return (
     <Whiteboard
       board={{ id: boardId, title: board.title }}

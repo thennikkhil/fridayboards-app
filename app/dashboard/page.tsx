@@ -30,6 +30,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       const id = String(b._id)
       return {
         id, title: b.title, meta: ago(b.updatedAt), favorite: favSet.has(id),
+        owned: b.ownerId === user.id,
+        thumbnailUrl: b.thumbnailVersion ? `/api/boards/${id}/thumbnail?v=${b.thumbnailVersion}` : undefined,
         kind: kinds[parseInt(id.slice(-2), 16) % 4],
         people: b.ownerId === user.id ? [user.name[0].toUpperCase()] : [],
       }

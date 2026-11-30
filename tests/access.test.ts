@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const findById = vi.fn()
-const exists = vi.fn()
+const getMemberWorkspace = vi.fn()
 
 vi.mock("@/lib/db", () => ({ connectDb: vi.fn() }))
+vi.mock("@/lib/session", () => ({ getMemberWorkspace: (...a: unknown[]) => getMemberWorkspace(...a) }))
 vi.mock("@/lib/models", () => ({
   Board: { findById: (...a: unknown[]) => ({ select: () => ({ lean: () => findById(...a) }) }) },
-  Membership: { exists: (...a: unknown[]) => exists(...a) },
 }))
 
 import { assertBoardMember, BoardAccessError } from "@/lib/db/access"
@@ -21,14 +21,14 @@ describe("assertBoardMember", () => {
 
   it("rejects users who are not in the board's workspace", async () => {
     findById.mockResolvedValue({ workspaceId: "w1" })
-    exists.mockResolvedValue(null)
+    getMemberWorkspace.mockResolvedValue(null)
     await expect(assertBoardMember("u1", "b1")).rejects.toThrow("Not a member")
-    expect(exists).toHaveBeenCalledWith({ workspaceId: "w1", userId: "u1" })
+    expect(getMemberWorkspace).toHaveBeenCalledWith("u1", "w1")
   })
 
   it("allows workspace members", async () => {
     findById.mockResolvedValue({ workspaceId: "w1" })
-    exists.mockResolvedValue({ _id: "m1" })
+    getMemberWorkspace.mockResolvedValue({ _id: "w1" })
     await expect(assertBoardMember("u1", "b1")).resolves.toBeUndefined()
   })
 })

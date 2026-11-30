@@ -3,7 +3,7 @@ import { headers } from "next/headers"
 import { auth } from "@/lib/auth"
 import { connectDb } from "@/lib/db"
 import { Board } from "@/lib/models"
-import { isMember } from "@/lib/session"
+import { getMemberWorkspace } from "@/lib/session"
 import { liveblocks } from "@/lib/liveblocks"
 import { colorFor } from "@/lib/colors"
 import type { BoardDoc } from "@/lib/models/types"
@@ -20,7 +20,8 @@ export async function POST(req: NextRequest) {
     return new Response("Bad Request", { status: 400 })
   await connectDb()
   const board = await Board.findById(room).lean<BoardDoc>().catch(() => null)
-  if (!board || !(await isMember(session.user.id, board.workspaceId)))
+  const workspace = board && await getMemberWorkspace(session.user.id, board.workspaceId)
+  if (!workspace)
     return new Response("Forbidden", { status: 403 })
   const s = liveblocks.prepareSession(session.user.id, {
     userInfo: { name: session.user.name, color: colorFor(session.user.id) },

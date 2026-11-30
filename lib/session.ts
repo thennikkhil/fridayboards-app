@@ -27,13 +27,14 @@ export async function createWorkspaceFor(userId: string, name: string) {
 /** Workspaces the user belongs to + the current one (cookie, else first). Creates a default one if none. */
 export async function getWorkspaces(user: { id: string; name: string }) {
   await connectDb()
-  let ms = await Membership.find({ userId: user.id }).lean<MembershipDoc[]>()
-  if (!ms.length) {
-    await createWorkspaceFor(user.id, `${user.name.split(" ")[0]}'s space`)
-    ms = await Membership.find({ userId: user.id }).lean<MembershipDoc[]>()
+  const ms = await Membership.find({ userId: user.id }).lean<MembershipDoc[]>()
+  const spaces = await Workspace.find({ _id: { $in: ms.map((m) => m.workspaceId) }, deletedAt: null })
+    .sort({ createdAt: 1 }).lean<WorkspaceDoc[]>()
+  if (!spaces.length) {
+    spaces.push(await createWorkspaceFor(user.id, `${user.name.split(" ")[0]}'s space`))
   }
-  const list = (await Workspace.find({ _id: { $in: ms.map((m) => m.workspaceId) } }).sort({ createdAt: 1 }).lean<WorkspaceDoc[]>()).map((w) => ({
-    id: String(w._id), name: w.name, inviteCode: w.inviteCode as string,
+  const list = spaces.map((w) => ({
+    id: String(w._id), name: w.name, icon: w.icon ?? "dot", owned: w.ownerId === user.id,
   }))
   const wanted = (await cookies()).get("ws")?.value
   const current = list.find((w) => w.id === wanted) ?? list[0]
@@ -41,6 +42,11 @@ export async function getWorkspaces(user: { id: string; name: string }) {
 }
 
 export async function isMember(userId: string, workspaceId: string) {
+  return !!(await getMemberWorkspace(userId, workspaceId))
+}
+
+export async function getMemberWorkspace(userId: string, workspaceId: string) {
   await connectDb()
-  return !!(await Membership.exists({ userId, workspaceId }))
+  if (!(await Membership.exists({ userId, workspaceId }))) return null
+  return Workspace.findOne({ _id: workspaceId, deletedAt: null }).lean<WorkspaceDoc>()
 }

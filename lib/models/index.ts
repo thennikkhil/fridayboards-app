@@ -1,9 +1,16 @@
 import mongoose, { Schema, models, model } from "mongoose"
+import { spaceIcons } from "@/lib/space-icons"
 
 const opts = { timestamps: true }
 
 const workspaceSchema = new Schema(
-  { name: { type: String, required: true }, ownerId: { type: String, required: true }, inviteCode: { type: String, required: true, unique: true } },
+  {
+    name: { type: String, required: true },
+    ownerId: { type: String, required: true },
+    inviteCode: { type: String, required: true, unique: true },
+    icon: { type: String, enum: spaceIcons },
+    deletedAt: Date,
+  },
   opts,
 )
 const membershipSchema = new Schema(
@@ -13,7 +20,14 @@ const membershipSchema = new Schema(
 membershipSchema.index({ workspaceId: 1, userId: 1 }, { unique: true })
 
 const boardSchema = new Schema(
-  { workspaceId: { type: String, required: true }, title: { type: String, required: true }, ownerId: { type: String, required: true }, template: { type: String, default: "Blank canvas" } },
+  {
+    workspaceId: { type: String, required: true },
+    title: { type: String, required: true },
+    ownerId: { type: String, required: true },
+    template: { type: String, default: "Blank canvas" },
+    thumbnailData: { type: String, select: false },
+    thumbnailVersion: String,
+  },
   opts,
 )
 boardSchema.index({ workspaceId: 1, updatedAt: -1 })

@@ -1,18 +1,54 @@
 "use client"
 import { useState, useTransition, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
+import { Settings } from "lucide-react"
 import { ProfileDialog } from "./profile-controls"
-import { createBoard, createWorkspace, deleteBoard, renameBoard, switchWorkspace, toggleFavorite } from "@/app/actions"
+import { SpaceMark, SpaceSettings, type SpaceSummary } from "./space-settings"
+import { createBoard, createWorkspace, deleteBoard, renameBoard, switchWorkspace, toggleFavorite, updateBoardThumbnail } from "@/app/actions"
 import { Icon, Logo, type Page } from "./ui-kit"
 
-export type BoardCard = { id: string; title: string; meta: string; kind: string; people: string[]; favorite: boolean }
+export type BoardCard = {
+  id: string
+  title: string
+  meta: string
+  kind: string
+  people: string[]
+  favorite: boolean
+  owned: boolean
+  thumbnailUrl?: string
+}
 export type DashData = {
   user: { id: string; name: string; email: string; emailVerified: boolean }
-  workspaces: { id: string; name: string }[]
-  current: { id: string; name: string }
+  workspaces: SpaceSummary[]
+  current: SpaceSummary
   boards: BoardCard[]
   view: string
   dateLabel: string
+}
+
+const thumbnailTypes = ["image/jpeg", "image/png", "image/webp"]
+const thumbnailSizeLimit = 12 * 1024 * 1024
+
+async function prepareThumbnail(file: File) {
+  const bitmap = await createImageBitmap(file)
+  const canvas = document.createElement("canvas")
+  canvas.width = 640
+  canvas.height = 360
+  try {
+    const context = canvas.getContext("2d")
+    if (!context) throw new Error("Image processing is unavailable")
+    const scale = Math.max(canvas.width / bitmap.width, canvas.height / bitmap.height)
+    const width = bitmap.width * scale
+    const height = bitmap.height * scale
+    context.drawImage(bitmap, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height)
+  } finally {
+    bitmap.close()
+  }
+  const thumbnail = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.8))
+  if (!thumbnail || thumbnail.type !== "image/webp") throw new Error("Could not encode thumbnail")
+  const formData = new FormData()
+  formData.set("thumbnail", thumbnail, "thumbnail.webp")
+  return formData
 }
 
 function Sidebar({
@@ -34,6 +70,7 @@ function Sidebar({
   const dots = ["coral", "blue", "yellow"]
 
   const [profileOpen, setProfileOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
 
   // New workspace inline form
   const [newSpaceOpen, setNewSpaceOpen] = useState(false)
@@ -64,9 +101,11 @@ function Sidebar({
   return (
     <aside className="sidebar">
       <Logo />
-      <button className="new-board" onClick={() => go("create")}>
-        <Icon name="plus" size={18} /> New board
-      </button>
+      {active !== "mine" && active !== "shared" && active !== "favorites" && (
+        <button className="new-board" onClick={() => go("create")}>
+          <Icon name="plus" size={18} /> New board
+        </button>
+      )}
       <nav aria-label="Board views">
         <button
           className={active === "home" ? "active" : ""}
@@ -123,6 +162,8 @@ function Sidebar({
         {data.workspaces.map((w, i) => (
           <button
             key={w.id}
+            aria-label={w.name}
+            title={w.name}
             className={w.id === data.current.id ? "active" : ""}
             onClick={() => start(async () => {
               try {
@@ -134,11 +175,15 @@ function Sidebar({
             })}
             disabled={isPending}
           >
-            <span className={`space-dot ${dots[i % 3]}`} /> {isPending ? "Switching…" : w.name}
+            <SpaceMark icon={w.icon} color={dots[i % 3]} /> {isPending ? "Switching…" : w.name}
           </button>
         ))}
       </nav>
       <div className="sidebar-bottom">
+        <button type="button" className="space-settings-trigger" aria-label="Space settings" aria-haspopup="dialog"
+          title="Space settings" onClick={() => setSettingsOpen(true)}>
+          <Settings size={17} aria-hidden="true" /><span>Space settings</span>
+        </button>
         <button type="button" className="user dashboard-profile" aria-label="View profile" aria-haspopup="dialog" onClick={() => setProfileOpen(true)}>
           <span className="av a1">{data.user.name[0]?.toUpperCase()}</span>
           <span className="profile-link-label"><b>{data.user.name}</b><small>View profile</small></span>
@@ -146,6 +191,9 @@ function Sidebar({
         </button>
         {profileOpen && (
           <ProfileDialog user={data.user} workspace={data.current.name} onClose={() => setProfileOpen(false)} />
+        )}
+        {settingsOpen && (
+          <SpaceSettings key={data.current.id} space={data.current} onClose={() => setSettingsOpen(false)} />
         )}
       </div>
     </aside>
@@ -157,6 +205,8 @@ export function Dashboard({ data }: { data: DashData }) {
   const [isPending, start] = useTransition()
   const navigate = (path: string) => start(() => router.push(path))
   const go = (p: Page) => navigate(p === "create" ? "/create" : p === "landing" ? "/" : "/dashboard")
+
+  const collectionTitle = { mine: "My boards", shared: "Shared with me", favorites: "Your favorites" }[data.view]
 
   // Board opening loading state
   const [openingBoard, setOpeningBoard] = useState<string | null>(null)
@@ -186,6 +236,7 @@ export function Dashboard({ data }: { data: DashData }) {
   const [renameVal, setRenameVal] = useState("")
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [actionBusy, setActionBusy] = useState(false)
+  const thumbnailInputRef = useRef<HTMLInputElement>(null)
 
   // Error banner
   const [error, setError] = useState("")
@@ -200,7 +251,11 @@ export function Dashboard({ data }: { data: DashData }) {
   useEffect(() => {
     if (!cardMenuOpen) return
     const handler = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+      if (
+        e.target instanceof Element &&
+        !e.target.closest(".card-menu") &&
+        !menuRef.current?.contains(e.target)
+      ) {
         setCardMenuOpen(null)
         setRenameId(null)
         setDeleteId(null)
@@ -215,6 +270,24 @@ export function Dashboard({ data }: { data: DashData }) {
     try { await toggleFavorite(b.id); router.refresh() }
     catch { setError("Failed to update favourite") }
     finally { setActionBusy(false); setCardMenuOpen(null) }
+  }
+
+  const handleThumbnail = async (boardId: string, file: File | null) => {
+    if (file && (!thumbnailTypes.includes(file.type) || file.size > thumbnailSizeLimit)) {
+      setError("Choose a JPG, PNG, or WebP image up to 12 MB.")
+      return
+    }
+    setActionBusy(true)
+    try {
+      const formData = file ? await prepareThumbnail(file) : null
+      await updateBoardThumbnail(boardId, formData)
+      router.refresh()
+      setCardMenuOpen((current) => current === boardId ? null : current)
+    } catch {
+      setError(file ? "Could not set the thumbnail. Try another image." : "Could not remove the thumbnail.")
+    } finally {
+      setActionBusy(false)
+    }
   }
 
   const handleRenameSubmit = async (boardId: string) => {
@@ -236,6 +309,7 @@ export function Dashboard({ data }: { data: DashData }) {
   const [query, setQuery] = useState("")
   const [listView, setListView] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
+  const sharedEmpty = data.view === "shared" && data.boards.length === 0
   const boards = data.boards.filter((b) =>
     b.title.toLowerCase().includes(query.toLowerCase()),
   )
@@ -296,78 +370,86 @@ export function Dashboard({ data }: { data: DashData }) {
             <kbd>⌘ K</kbd>
           </div>
         </header>
-        <section className="welcome-row">
-          <div>
-            <span className="kicker">{data.dateLabel}</span>
-            <h1>
-              Morning, {data.user.name.split(" ")[0]} <span className="tiny-sun">✦</span>
-            </h1>
-            <p>What are we making sense of today?</p>
-          </div>
-          <div className="daily-note">
-            <b>tiny reminder</b>
-            <p>You don't need to have it all figured out.</p>
-            <span>— your board</span>
-          </div>
-        </section>
-        <section className="quick-start">
-          <div className="row-heading">
-            <h2>Start something</h2>
-            <button onClick={() => go("create")}>
-              Browse all templates <Icon name="arrow" size={15} />
-            </button>
-          </div>
-          <div className="template-row">
-            <button
-              className="template-card blank"
-              onClick={() => make("Blank canvas")}
-              disabled={makingTemplate === "Blank canvas" || isPending}
-            >
+        {!collectionTitle && (
+          <>
+            <section className="welcome-row">
               <div>
-                {makingTemplate === "Blank canvas" ? <span style={{ fontSize: 20 }}>…</span> : <Icon name="plus" size={29} />}
+                <span className="kicker">{data.dateLabel}</span>
+                <h1>
+                  Morning, {data.user.name.split(" ")[0]} <span className="tiny-sun">✦</span>
+                </h1>
+                <p>What are we making sense of today?</p>
               </div>
-              <b>Blank board</b>
-              <small>Start from scratch</small>
-            </button>
-            <button
-              className="template-card brain"
-              onClick={() => make("Brainstorm")}
-              disabled={makingTemplate === "Brainstorm" || isPending}
-            >
-              <div>
-                {makingTemplate === "Brainstorm" ? <span style={{ fontSize: 20 }}>…</span> : <><span>IDEA</span><i>WHY?</i><b>→</b></>}
+              <div className="daily-note">
+                <b>tiny reminder</b>
+                <p>You don't need to have it all figured out.</p>
+                <span>— your board</span>
               </div>
-              <b>Brainstorm</b>
-              <small>Let it all out</small>
-            </button>
-            <button
-              className="template-card notes"
-              onClick={() => make("Study session")}
-              disabled={makingTemplate === "Study session" || isPending}
-            >
-              <div>
-                {makingTemplate === "Study session" ? <span style={{ fontSize: 20 }}>…</span> : <><i /><i /><i /><i /></>}
+            </section>
+            <section className="quick-start">
+              <div className="row-heading">
+                <h2>Start something</h2>
+                <button onClick={() => go("create")}>
+                  Browse all templates <Icon name="arrow" size={15} />
+                </button>
               </div>
-              <b>Study notes</b>
-              <small>Learn it your way</small>
-            </button>
-            <button
-              className="template-card map"
-              onClick={() => make("Mind map")}
-              disabled={makingTemplate === "Mind map" || isPending}
-            >
-              <div>
-                {makingTemplate === "Mind map" ? <span style={{ fontSize: 20 }}>…</span> : <><span>goal</span><span>next</span><span>idea</span></>}
+              <div className="template-row">
+                <button
+                  className="template-card blank"
+                  onClick={() => make("Blank canvas")}
+                  disabled={makingTemplate === "Blank canvas" || isPending}
+                >
+                  <div>
+                    {makingTemplate === "Blank canvas" ? <span style={{ fontSize: 20 }}>…</span> : <Icon name="plus" size={29} />}
+                  </div>
+                  <b>Blank board</b>
+                  <small>Start from scratch</small>
+                </button>
+                <button
+                  className="template-card brain"
+                  onClick={() => make("Brainstorm")}
+                  disabled={makingTemplate === "Brainstorm" || isPending}
+                >
+                  <div>
+                    {makingTemplate === "Brainstorm" ? <span style={{ fontSize: 20 }}>…</span> : <><span>IDEA</span><i>WHY?</i><b>→</b></>}
+                  </div>
+                  <b>Brainstorm</b>
+                  <small>Let it all out</small>
+                </button>
+                <button
+                  className="template-card notes"
+                  onClick={() => make("Study session")}
+                  disabled={makingTemplate === "Study session" || isPending}
+                >
+                  <div>
+                    {makingTemplate === "Study session" ? <span style={{ fontSize: 20 }}>…</span> : <><i /><i /><i /><i /></>}
+                  </div>
+                  <b>Study notes</b>
+                  <small>Learn it your way</small>
+                </button>
+                <button
+                  className="template-card map"
+                  onClick={() => make("Mind map")}
+                  disabled={makingTemplate === "Mind map" || isPending}
+                >
+                  <div>
+                    {makingTemplate === "Mind map" ? <span style={{ fontSize: 20 }}>…</span> : <><span>goal</span><span>next</span><span>idea</span></>}
+                  </div>
+                  <b>Mind map</b>
+                  <small>Connect the dots</small>
+                </button>
               </div>
-              <b>Mind map</b>
-              <small>Connect the dots</small>
-            </button>
-          </div>
-        </section>
+            </section>
+          </>
+        )}
         <section className="recent">
           <div className="row-heading">
-            <h2>{{ home: "Recent boards", mine: "My boards", shared: "Shared with me", favorites: "Favorites" }[data.view] ?? "Recent boards"}</h2>
-            <div className="view-btns">
+            {collectionTitle ? (
+              <h1>{collectionTitle}</h1>
+            ) : (
+              <h2>Recent boards</h2>
+            )}
+            <div className={sharedEmpty ? "hidden" : "view-btns"}>
               <button
                 type="button"
                 className={!listView ? "active" : ""}
@@ -388,6 +470,33 @@ export function Dashboard({ data }: { data: DashData }) {
               </button>
             </div>
           </div>
+          {data.view === "mine" && boards.length === 0 && (
+            <p>{data.boards.length ? "No boards match your search." : "You don’t own any boards in this workspace yet."}</p>
+          )}
+          {sharedEmpty && (
+            <section className="shared-empty" aria-labelledby="shared-empty-title">
+              <div className="shared-empty-art" aria-hidden="true">
+                <div className="shared-empty-board">
+                  <span className="shared-empty-note coral" />
+                  <span className="shared-empty-note yellow" />
+                  <span className="shared-empty-note mint" />
+                </div>
+                <span className="shared-empty-spark">✦</span>
+                <span className="shared-empty-share"><Icon name="share" size={18} /></span>
+              </div>
+              <h2 id="shared-empty-title">No boards to display</h2>
+              <p>You can start with a new board.</p>
+              <button className="ink-btn" type="button" onClick={() => go("create")}>
+                Start creating <Icon name="arrow" size={16} />
+              </button>
+            </section>
+          )}
+          {data.view === "shared" && !sharedEmpty && boards.length === 0 && (
+            <p>No boards match your search.</p>
+          )}
+          {data.view === "favorites" && boards.length === 0 && (
+            <p>{data.boards.length ? "No favorites match your search." : "You haven’t added any favorites yet."}</p>
+          )}
           <div className={`boards-grid${listView ? " list" : ""}`}>
             {boards.map((board) => (
               <div key={board.id} style={{ position: "relative" }}>
@@ -443,27 +552,12 @@ export function Dashboard({ data }: { data: DashData }) {
                         </svg>
                       </>
                     )}
+                    {board.thumbnailUrl && (
+                      <img className="board-thumbnail-image" src={board.thumbnailUrl} alt="" loading="lazy" />
+                    )}
                     {openingBoard === board.id && (
                       <span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22 }}>⏳</span>
                     )}
-                    <span
-                      className="card-menu"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        if (cardMenuOpen === board.id) {
-                          setCardMenuOpen(null)
-                          setRenameId(null)
-                          setDeleteId(null)
-                        } else {
-                          setCardMenuOpen(board.id)
-                          setRenameId(null)
-                          setRenameVal(board.title)
-                          setDeleteId(null)
-                        }
-                      }}
-                    >
-                      {board.favorite ? "★ " : ""}•••
-                    </span>
                   </div>
                   <div className="board-info">
                     <div>
@@ -479,6 +573,20 @@ export function Dashboard({ data }: { data: DashData }) {
                     </div>
                   </div>
                 </button>
+                <button
+                  type="button"
+                  className="card-menu"
+                  aria-label={`Actions for ${board.title}`}
+                  aria-expanded={cardMenuOpen === board.id}
+                  onClick={() => {
+                    setCardMenuOpen(cardMenuOpen === board.id ? null : board.id)
+                    setRenameId(null)
+                    setRenameVal(board.title)
+                    setDeleteId(null)
+                  }}
+                >
+                  {board.favorite ? "★ " : ""}•••
+                </button>
 
                 {/* Card context menu dropdown */}
                 {cardMenuOpen === board.id && (
@@ -487,7 +595,7 @@ export function Dashboard({ data }: { data: DashData }) {
                     className="card-dropdown"
                     style={{
                       position: "absolute",
-                      top: 8,
+                      top: 36,
                       right: 8,
                       zIndex: 100,
                       background: "var(--surface, #fff)",
@@ -507,6 +615,41 @@ export function Dashboard({ data }: { data: DashData }) {
                     >
                       ⭐ {board.favorite ? "Unfavourite" : "Favourite"}
                     </button>
+
+                    {board.owned && (
+                      <>
+                        <input
+                          ref={thumbnailInputRef}
+                          type="file"
+                          hidden
+                          accept={thumbnailTypes.join(",")}
+                          onChange={(event) => {
+                            const file = event.currentTarget.files?.[0]
+                            event.currentTarget.value = ""
+                            if (file) void handleThumbnail(board.id, file)
+                          }}
+                        />
+                        <button
+                          className="card-thumbnail-action"
+                          type="button"
+                          disabled={actionBusy}
+                          onClick={() => thumbnailInputRef.current?.click()}
+                        >
+                          <Icon name="image" size={16} />
+                          {board.thumbnailUrl ? "Change thumbnail" : "Set thumbnail"}
+                        </button>
+                        {board.thumbnailUrl && (
+                          <button
+                            className="card-thumbnail-action"
+                            type="button"
+                            disabled={actionBusy}
+                            onClick={() => void handleThumbnail(board.id, null)}
+                          >
+                            <Icon name="image" size={16} /> Remove thumbnail
+                          </button>
+                        )}
+                      </>
+                    )}
 
                     {/* Rename */}
                     {renameId === board.id ? (
