@@ -1,23 +1,45 @@
 import mongoose, { Schema, models, model } from "mongoose"
+import { spaceIcons } from "@/lib/space-icons"
 
 const opts = { timestamps: true }
 
 const workspaceSchema = new Schema(
-  { name: { type: String, required: true }, ownerId: { type: String, required: true }, inviteCode: { type: String, required: true, unique: true } },
+  {
+    name: { type: String, required: true },
+    ownerId: { type: String, required: true },
+    inviteCode: { type: String, required: true, unique: true },
+    icon: { type: String, enum: spaceIcons },
+    deletedAt: Date,
+  },
   opts,
 )
 const membershipSchema = new Schema(
   { workspaceId: { type: String, required: true }, userId: { type: String, required: true, index: true }, role: { type: String, enum: ["owner", "member"], default: "member" } },
   opts,
 )
+workspaceSchema.index({ deletedAt: 1 })
 membershipSchema.index({ workspaceId: 1, userId: 1 }, { unique: true })
 
 const boardSchema = new Schema(
-  { workspaceId: { type: String, required: true }, title: { type: String, required: true }, ownerId: { type: String, required: true }, template: { type: String, default: "Blank canvas" } },
+  {
+    workspaceId: { type: String, required: true },
+    title: { type: String, required: true },
+    ownerId: { type: String, required: true },
+    template: { type: String, default: "Blank canvas" },
+    thumbnailData: { type: String, select: false },
+    thumbnailVersion: String,
+    deletedAt: Date,
+  },
   opts,
 )
 boardSchema.index({ workspaceId: 1, updatedAt: -1 })
 boardSchema.index({ title: "text" })
+boardSchema.index({ deletedAt: 1 })
+
+// Next.js reloads this module when the schema changes, but Mongoose keeps its compiled models.
+if (models.Board && !models.Board.schema.path("deletedAt")) {
+  mongoose.deleteModel("Board")
+}
 
 const favoriteSchema = new Schema({ userId: { type: String, required: true }, boardId: { type: String, required: true } }, opts)
 favoriteSchema.index({ userId: 1, boardId: 1 }, { unique: true })

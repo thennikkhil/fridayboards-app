@@ -1,10 +1,9 @@
-"use client"
-import { useRouter } from "next/navigation"
+import { redirect } from "next/navigation"
 import { Landing } from "@/components/landing"
-import type { Page } from "@/components/ui-kit"
+import { getUser } from "@/lib/session"
 
-export default function Home() {
-  const router = useRouter()
-  const routes: Record<Page, string> = { landing: "/", auth: "/auth", dashboard: "/dashboard", create: "/create", board: "/dashboard" }
-  return <Landing go={(p) => router.push(routes[p])} />
+export default async function Home() {
+  if (await getUser()) redirect("/dashboard")
+
+  return <Landing />
 }

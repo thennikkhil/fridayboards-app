@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { authClient } from "@/lib/auth-client"
-import { Icon, Logo, type Page } from "./ui-kit"
+import { Icon, Logo } from "./ui-kit"
 
 /** Auto-dismissing error banner that disappears after 3 seconds */
 function ErrorBanner({ message, onDismiss }: { message: string; onDismiss: () => void }) {
@@ -52,31 +52,7 @@ function validate(signup: boolean, email: string, password: string, name: string
   return errs
 }
 
-function getSafeNextPath() {
-  const fallback = "/dashboard"
-  const candidate = new URLSearchParams(window.location.search).get("next")
-  if (
-    !candidate ||
-    !candidate.startsWith("/") ||
-    candidate.startsWith("//") ||
-    candidate.includes("\\") ||
-    /[\u0000-\u001f\u007f]/.test(candidate)
-  ) {
-    return fallback
-  }
-
-  try {
-    const target = new URL(candidate, window.location.origin)
-    if (target.origin !== window.location.origin || target.username || target.password) {
-      return fallback
-    }
-    return `${target.pathname}${target.search}${target.hash}`
-  } catch {
-    return fallback
-  }
-}
-
-export function Auth({ go }: { go: (page: Page) => void }) {
+export function Auth({ nextPath }: { nextPath: string }) {
   const router = useRouter()
   const [signup, setSignup] = useState(false)
   const [name, setName] = useState("")
@@ -85,10 +61,10 @@ export function Auth({ go }: { go: (page: Page) => void }) {
   const [busy, setBusy] = useState(false)
   const [googleBusy, setGoogleBusy] = useState(false)
   const [navigating, setNavigating] = useState(false)
+  const [verificationEmail, setVerificationEmail] = useState("")
+  const [duplicateEmail, setDuplicateEmail] = useState(false)
   const [banner, setBanner] = useState("")
   const [fieldErrors, setFieldErrors] = useState<{ name?: string; email?: string; password?: string }>({})
-
-  const next = getSafeNextPath
 
   const submit = async () => {
     if (busy || navigating) return
@@ -98,17 +74,24 @@ export function Auth({ go }: { go: (page: Page) => void }) {
       return
     }
     setFieldErrors({})
+    setDuplicateEmail(false)
+    setVerificationEmail("")
     setBusy(true)
     try {
       const res = signup
-        ? await authClient.signUp.email({ name: name.trim() || email.split("@")[0], email, password })
-        : await authClient.signIn.email({ email, password })
+        ? await authClient.signUp.email({ name: name.trim() || email.split("@")[0], email, password, callbackURL: nextPath })
+        : await authClient.signIn.email({ email, password, callbackURL: nextPath })
       if (res.error) {
+        if (res.error.code === "EMAIL_NOT_VERIFIED") {
+          setVerificationEmail(email)
+          return
+        }
         const message = res.error.message ?? ""
-        if (/invalid.*(credential|password|email)|incorrect.*(password|email)|password.*invalid/i.test(message)) {
+        if (signup && res.error.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL") {
+          setDuplicateEmail(true)
+          setFieldErrors({ email: "An account with this email already exists." })
+        } else if (/invalid.*(credential|password|email)|incorrect.*(password|email)|password.*invalid/i.test(message)) {
           setFieldErrors((current) => ({ ...current, password: "Email or password is incorrect." }))
-        } else if (signup && /already|exists|duplicate/i.test(message)) {
-          setFieldErrors((current) => ({ ...current, email: "An account with this email already exists." }))
         } else if (/email/i.test(message) && /invalid|format/i.test(message)) {
           setFieldErrors((current) => ({ ...current, email: "Enter a valid email address." }))
         } else {
@@ -116,9 +99,13 @@ export function Auth({ go }: { go: (page: Page) => void }) {
         }
         return
       }
+      if (signup) {
+        setVerificationEmail(email)
+        setPassword("")
+        setSignup(false)
+        return
+      }
       setNavigating(true)
-      router.push(next())
-      router.refresh()
     } catch {
       setBanner("Service unavailable. Please check your connection and try again.")
     } finally {
@@ -130,7 +117,7 @@ export function Auth({ go }: { go: (page: Page) => void }) {
     if (busy || googleBusy || navigating) return
     setGoogleBusy(true)
     try {
-      const res = await authClient.signIn.social({ provider: "google", callbackURL: next() })
+      const res = await authClient.signIn.social({ provider: "google", callbackURL: nextPath })
       if (res?.error) {
         setBanner("Google sign-in is unavailable. Please try again or use email.")
         setGoogleBusy(false)
@@ -144,12 +131,13 @@ export function Auth({ go }: { go: (page: Page) => void }) {
   // Reset field errors when user starts typing
   const field = (setter: (v: string) => void, key: keyof typeof fieldErrors) => (e: React.ChangeEvent<HTMLInputElement>) => {
     setter(e.target.value)
+    if (key === "email") setDuplicateEmail(false)
     if (fieldErrors[key]) setFieldErrors((f) => ({ ...f, [key]: undefined }))
   }
 
   return (
     <div className="auth-page">
-      <button className="auth-back" onClick={() => go("landing")}>
+      <button className="auth-back" onClick={() => router.push("/")}>
         <Icon name="arrow" size={17} /> Back home
       </button>
       <div className="auth-art">
@@ -177,7 +165,9 @@ export function Auth({ go }: { go: (page: Page) => void }) {
           <h1>{signup ? "Create your cozy corner." : "Welcome back."}</h1>
           <p>{signup ? "Your next big idea is one tiny form away." : "Your boards missed you. Let's make something good."}</p>
 
-          {/* Auto-dismiss error banner */}
+          {verificationEmail && (
+            <p role="status">Check {verificationEmail} for your confirmation link. If it expires or doesn’t arrive, sign in again to request a fresh link.</p>
+          )}
           {banner && <ErrorBanner message={banner} onDismiss={() => setBanner("")} />}
 
           <button className="google-btn" onClick={google} disabled={busy || googleBusy || navigating}>
@@ -211,13 +201,30 @@ export function Auth({ go }: { go: (page: Page) => void }) {
             />
             <FieldError id="auth-email-error" message={fieldErrors.email} />
           </label>
+          {signup && duplicateEmail && (
+            <p className="text-sm -mt-2">
+              You can{" "}
+              <button
+                type="button"
+                className="underline"
+                onClick={() => {
+                  setSignup(false)
+                  setPassword("")
+                  setDuplicateEmail(false)
+                  setFieldErrors({})
+                }}
+              >
+                sign in here
+              </button>.
+            </p>
+          )}
           <label>
             Password{" "}
             {!signup && (
               <button
                 type="button"
                 className="forgot-password"
-                onClick={() => setBanner("Password reset is not available yet. Please contact your workspace administrator.")}
+                onClick={() => router.push("/reset-password")}
               >
                 Forgot password?
               </button>
@@ -254,7 +261,7 @@ export function Auth({ go }: { go: (page: Page) => void }) {
           </button>
           <p className="switch-auth">
             {signup ? "Already have a spot?" : "New around here?"}{" "}
-            <button onClick={() => { setSignup(!signup); setFieldErrors({}); setBanner("") }}>
+            <button onClick={() => { setSignup(!signup); setVerificationEmail(""); setDuplicateEmail(false); setFieldErrors({}); setBanner("") }}>
               {signup ? "Log in" : "Create a free account"}
             </button>
           </p>

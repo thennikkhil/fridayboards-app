@@ -1,11 +1,12 @@
 "use client"
-import { useEffect, useState, useTransition } from "react"
+import { useEffect, useRef, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
-import { createBoard } from "@/app/actions"
-import { Icon, Logo, type Page } from "./ui-kit"
+import { createBoard, getSpaceInvite } from "@/app/actions"
+import { Icon, Logo } from "./ui-kit"
 
 const templates = [
   ["Blank canvas", "A fresh page for anything", "blank"],
+  ["Brainstorm", "Let it all out", "brain"],
   ["Study session", "Notes, links & a focus timer", "study"],
   ["Project planner", "From someday to done", "project"],
   ["Moodboard", "Collect the feeling", "mood"],
@@ -41,10 +42,66 @@ function ErrorBanner({ message, onDismiss }: { message: string; onDismiss: () =>
   )
 }
 
-export function CreateBoard({ go }: { go: (page: Page) => void }) {
+function SpaceInvite() {
+  const [invite, setInvite] = useState<{ name: string; url: string } | null>(null)
+  const [pending, startInvite] = useTransition()
+  const [message, setMessage] = useState("")
+  const linkInput = useRef<HTMLInputElement>(null)
+
+  function toggleInvite() {
+    setMessage("")
+    if (invite) {
+      setInvite(null)
+      return
+    }
+    startInvite(async () => {
+      try {
+        const { name, path } = await getSpaceInvite()
+        setInvite({ name, url: new URL(path, window.location.origin).href })
+      } catch {
+        setMessage("Couldn’t load the invite link. Try again.")
+      }
+    })
+  }
+
+  async function copyInvite() {
+    if (!invite) return
+    try {
+      await navigator.clipboard.writeText(invite.url)
+      setMessage("Invite link copied.")
+    } catch {
+      linkInput.current?.focus()
+      linkInput.current?.select()
+      setMessage("Copy the selected link to share it.")
+    }
+  }
+
+  return (
+    <div className="create-invite">
+      <h3>Workspace access</h3>
+      <button type="button" className="select-like" aria-expanded={!!invite} aria-controls="create-invite-link"
+        onClick={toggleInvite} disabled={pending}>
+        <span><Icon name="link" size={18} /> {pending ? "Loading invite…" : "Invite people to this space"}</span>
+      </button>
+      <div id="create-invite-link" hidden={!invite}>
+        {invite && (
+          <>
+            <p>Anyone who joins with this link can view and edit boards in <strong>{invite.name}</strong>.</p>
+            <input ref={linkInput} aria-label="Workspace invite link" value={invite.url} readOnly
+              onFocus={(event) => event.currentTarget.select()} />
+            <button type="button" className="create-invite-copy" onClick={copyInvite}>Copy invite link</button>
+          </>
+        )}
+      </div>
+      {message && <p role="status">{message}</p>}
+    </div>
+  )
+}
+
+export function CreateBoard({ initialTemplate }: { initialTemplate?: string }) {
   const router = useRouter()
   const [busy, start] = useTransition()
-  const [selected, setSelected] = useState("Blank canvas")
+  const [selected, setSelected] = useState(() => templates.find(([title]) => title === initialTemplate)?.[0] ?? templates[0][0])
   const [name, setName] = useState("")
   const [error, setError] = useState("")
   const [openingDashboard, setOpeningDashboard] = useState(false)
@@ -60,7 +117,7 @@ export function CreateBoard({ go }: { go: (page: Page) => void }) {
     start(async () => {
       try {
         const id = await createBoard({ title: name, template: selected })
-        router.push(`/board/${id}`)
+        router.replace(`/board/${id}`)
       } catch {
         setError("Couldn't create the board. Please try again.")
       }
@@ -74,7 +131,7 @@ export function CreateBoard({ go }: { go: (page: Page) => void }) {
         <button
           onClick={() => {
             setOpeningDashboard(true)
-            go("dashboard")
+            router.push("/dashboard")
           }}
           disabled={openingDashboard}
         >
@@ -99,11 +156,13 @@ export function CreateBoard({ go }: { go: (page: Page) => void }) {
                 <button
                   key={title}
                   className={`creation-card ${selected === title ? "selected" : ""}`}
+                  aria-pressed={selected === title}
                   onClick={() => setSelected(title)}
                   disabled={busy}
                 >
                   <div className={`creation-preview ${kind}`}>
                     {kind === "blank" && <span className="blank-face">·ᴗ·</span>}
+                    {kind === "brain" && <><span>IDEA</span><i>WHY?</i><b>→</b></>}
                     {kind === "study" && (<><i /><i /><b>A+</b></>)}
                     {kind === "project" && (<><span /><span /><span /></>)}
                     {kind === "mood" && (<><i /><i /><i /></>)}
@@ -141,14 +200,7 @@ export function CreateBoard({ go }: { go: (page: Page) => void }) {
                 disabled={busy}
               />
             </label>
-            <label>
-              WORKSPACE ACCESS
-              <div className="select-like" role="note">
-                <span>
-                  <Icon name="link" size={18} /> Invite workspace members to join
-                </span>
-              </div>
-            </label>
+            <SpaceInvite />
             <button
               className="coral-btn"
               disabled={busy}
@@ -164,7 +216,6 @@ export function CreateBoard({ go }: { go: (page: Page) => void }) {
                 <>Open the canvas <Icon name="arrow" /></>
               )}
             </button>
-            <p>You can invite your crew once you're inside.</p>
           </aside>
         </div>
       </main>
