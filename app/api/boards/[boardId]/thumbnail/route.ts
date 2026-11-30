@@ -9,7 +9,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ boa
   if (!user || !/^[a-f0-9]{24}$/.test(boardId)) return new Response(null, { status: 404, headers })
 
   await connectDb()
-  const board = await Board.findById(boardId)
+  const board = await Board.findOne({ _id: boardId, deletedAt: null })
     .select("+thumbnailData")
     .lean<{ workspaceId: string; thumbnailData?: string }>()
   if (!board?.thumbnailData || !(await isMember(user.id, board.workspaceId))) {

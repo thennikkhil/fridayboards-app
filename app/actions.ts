@@ -5,22 +5,24 @@ import { revalidatePath } from "next/cache"
 import { nanoid } from "nanoid"
 import { z } from "zod"
 import { connectDb } from "@/lib/db"
-import { deleteBoardFiles } from "@/lib/files"
 import { Board, Favorite, Membership, Workspace } from "@/lib/models"
 import type { BoardDoc, MembershipDoc } from "@/lib/models/types"
 import { createWorkspaceFor, getMemberWorkspace, getWorkspaces, isMember, requireUser } from "@/lib/session"
 import { spaceIcons, type SpaceIcon } from "@/lib/space-icons"
+import { recycleBinCutoff } from "@/lib/recycle-bin"
 
 const title = z.string().trim().min(1).max(80)
 const OBJECT_ID = /^[0-9a-f]{24}$/
 
-async function boardAccess(boardId: string) {
+async function boardAccess(boardId: string, deleted = false) {
   const user = await requireUser()
   await connectDb()
-  const board = await Board.findById(boardId).lean<BoardDoc>()
+  const board = await Board.findOne({
+    _id: boardId, deletedAt: deleted ? { $gt: recycleBinCutoff() } : null,
+  }).lean<BoardDoc>()
   const workspace = board && await getMemberWorkspace(user.id, board.workspaceId)
   if (!board || !workspace) throw new Error("Not allowed")
-  return { user, board }
+  return { user, board, workspace }
 }
 
 async function ownedWorkspace(id: string) {
@@ -44,6 +46,17 @@ export async function deleteSpace(id: string) {
   revalidatePath("/dashboard")
 }
 
+export async function restoreSpace(id: string) {
+  const user = await requireUser()
+  await connectDb()
+  const result = await Workspace.updateOne(
+    { _id: id, ownerId: user.id, deletedAt: { $gt: recycleBinCutoff() } },
+    { $unset: { deletedAt: 1 } },
+  )
+  if (!result.matchedCount) throw new Error("This space is no longer available to restore")
+  revalidatePath("/dashboard")
+}
+
 export async function createWorkspace(name: string) {
   const user = await requireUser()
   const ws = await createWorkspaceFor(user.id, title.parse(name))
@@ -57,6 +70,14 @@ export async function switchWorkspace(id: string) {
   if (!(await isMember(user.id, id))) throw new Error("Not allowed")
   ;(await cookies()).set("ws", id, { path: "/" })
   revalidatePath("/dashboard")
+}
+
+export async function getSpaceInvite() {
+  const user = await requireUser()
+  const { current } = await getWorkspaces(user)
+  const space = await getMemberWorkspace(user.id, current.id)
+  if (!space) throw new Error("You no longer have access to this space")
+  return { name: space.name, path: `/join/${encodeURIComponent(space.inviteCode)}` }
 }
 
 export async function createBoard(input: { title?: string; template?: string }) {
@@ -74,7 +95,7 @@ export async function createBoard(input: { title?: string; template?: string }) 
 
 export async function renameBoard(id: string, t: string) {
   const { board } = await boardAccess(id)
-  await Board.updateOne({ _id: board._id }, { title: title.parse(t) })
+  await Board.updateOne({ _id: board._id, deletedAt: null }, { title: title.parse(t) })
   revalidatePath("/dashboard")
 }
 
@@ -82,7 +103,7 @@ export async function updateBoardThumbnail(id: string, formData: FormData | null
   const { user, board } = await boardAccess(id)
   if (board.ownerId !== user.id) throw new Error("Only the board owner can change its thumbnail")
 
-  const filter = { _id: board._id, ownerId: user.id }
+  const filter = { _id: board._id, ownerId: user.id, deletedAt: null }
   if (formData === null) {
     await Board.updateOne(filter, { $unset: { thumbnailData: 1, thumbnailVersion: 1 } })
   } else {
@@ -105,12 +126,33 @@ export async function updateBoardThumbnail(id: string, formData: FormData | null
   revalidatePath("/dashboard")
 }
 
+async function manageableBoard(id: string, deleted = false) {
+  const { user, board, workspace } = await boardAccess(id, deleted)
+  if (board.ownerId !== user.id && workspace.ownerId !== user.id) {
+    throw new Error("Only the board or space owner can manage this board")
+  }
+  return board
+}
+
 export async function deleteBoard(id: string) {
-  const { user, board } = await boardAccess(id)
-  const ws = await Membership.findOne({ workspaceId: board.workspaceId, userId: user.id }).lean<MembershipDoc>()
-  if (board.ownerId !== user.id && ws?.role !== "owner") throw new Error("Only the board or workspace owner can delete")
-  await deleteBoardFiles(id)
-  await Promise.all([Board.deleteOne({ _id: board._id }), Favorite.deleteMany({ boardId: id })])
+  const board = await manageableBoard(id)
+  const now = new Date()
+  // Write through the collection so a cached Mongoose schema cannot strip the deletion marker.
+  const result = await Board.collection.updateOne(
+    { _id: board._id, deletedAt: null },
+    { $set: { deletedAt: now, updatedAt: now } },
+  )
+  if (!result.modifiedCount) throw new Error("This board could not be moved to the Recycle Bin")
+  revalidatePath("/dashboard")
+}
+
+export async function restoreBoard(id: string) {
+  const board = await manageableBoard(id, true)
+  const result = await Board.collection.updateOne(
+    { _id: board._id, deletedAt: { $gt: recycleBinCutoff() } },
+    { $unset: { deletedAt: 1 }, $set: { updatedAt: new Date() } },
+  )
+  if (!result.matchedCount) throw new Error("This board is no longer available to restore")
   revalidatePath("/dashboard")
 }
 

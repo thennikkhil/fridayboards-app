@@ -1,4 +1,7 @@
+import { after } from "next/server"
 import { connectDb } from "@/lib/db"
+import { emptyExpiredTrash } from "@/lib/empty-expired-trash"
+import { listRecycleBin } from "@/lib/list-recycle-bin"
 import { Board, Favorite } from "@/lib/models"
 import { getWorkspaces, requireUser } from "@/lib/session"
 import { Dashboard } from "@/components/dashboard"
@@ -19,9 +22,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const user = await requireUser()
   const { list, current } = await getWorkspaces(user)
   await connectDb()
-  const [boards, favs] = await Promise.all([
-    Board.find({ workspaceId: current.id }).sort({ updatedAt: -1 }).lean<any[]>(),
-    Favorite.find({ userId: user.id }).lean<any[]>(),
+  after(emptyExpiredTrash)
+  const trashView = view === "trash"
+  const [boards, favs, recycleBin] = await Promise.all([
+    trashView ? [] : Board.find({ workspaceId: current.id, deletedAt: null }).sort({ updatedAt: -1 }).lean<any[]>(),
+    trashView ? [] : Favorite.find({ userId: user.id }).lean<any[]>(),
+    trashView ? listRecycleBin(user.id, list) : [],
   ])
   const favSet = new Set(favs.map((f) => f.boardId))
   const cards = boards
@@ -39,7 +45,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const dateLabel = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }).replace(",", ",").toUpperCase()
   return (
     <Dashboard
-      data={{ user: { id: user.id, name: user.name, email: user.email, emailVerified: user.emailVerified }, workspaces: list, current, boards: cards, view, dateLabel }}
+      data={{ user: { id: user.id, name: user.name, email: user.email, emailVerified: user.emailVerified }, workspaces: list, current, boards: cards, view, dateLabel, recycleBin }}
     />
   )
 }

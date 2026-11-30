@@ -11,7 +11,7 @@ export default async function BoardPage({ params }: { params: Promise<{ boardId:
   const user = await getUser()
   if (!user) redirect(`/auth?next=/board/${boardId}`)
   await connectDb()
-  const board = await Board.findById(boardId).lean<any>().catch(() => null)
+  const board = await Board.findOne({ _id: boardId, deletedAt: null }).lean<any>().catch(() => null)
   if (!board) notFound()
   const ws = await getMemberWorkspace(user.id, board.workspaceId)
   if (!ws) redirect("/dashboard")

@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
   if (typeof room !== "string" || !isValidObjectId(room))
     return new Response("Bad Request", { status: 400 })
   await connectDb()
-  const board = await Board.findById(room).lean<BoardDoc>().catch(() => null)
+  const board = await Board.findOne({ _id: room, deletedAt: null }).lean<BoardDoc>().catch(() => null)
   const workspace = board && await getMemberWorkspace(session.user.id, board.workspaceId)
   if (!workspace)
     return new Response("Forbidden", { status: 403 })

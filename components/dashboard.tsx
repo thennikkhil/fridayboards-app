@@ -1,10 +1,13 @@
 "use client"
 import { useState, useTransition, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
-import { Settings } from "lucide-react"
+import { toast } from "sonner"
+import { Settings, Trash2 } from "lucide-react"
+import { RecycleBin } from "./recycle-bin"
+import type { RecycleBinItem } from "@/lib/recycle-bin"
 import { ProfileDialog } from "./profile-controls"
 import { SpaceMark, SpaceSettings, type SpaceSummary } from "./space-settings"
-import { createBoard, createWorkspace, deleteBoard, renameBoard, switchWorkspace, toggleFavorite, updateBoardThumbnail } from "@/app/actions"
+import { createWorkspace, deleteBoard, renameBoard, switchWorkspace, toggleFavorite, updateBoardThumbnail } from "@/app/actions"
 import { Icon, Logo, type Page } from "./ui-kit"
 
 export type BoardCard = {
@@ -24,6 +27,7 @@ export type DashData = {
   boards: BoardCard[]
   view: string
   dateLabel: string
+  recycleBin: RecycleBinItem[]
 }
 
 const thumbnailTypes = ["image/jpeg", "image/png", "image/webp"]
@@ -101,7 +105,7 @@ function Sidebar({
   return (
     <aside className="sidebar">
       <Logo />
-      {active !== "mine" && active !== "shared" && active !== "favorites" && (
+      {active !== "mine" && active !== "shared" && active !== "favorites" && active !== "trash" && (
         <button className="new-board" onClick={() => go("create")}>
           <Icon name="plus" size={18} /> New board
         </button>
@@ -125,6 +129,10 @@ function Sidebar({
         <button className={active === "favorites" ? "active" : ""} onClick={() => view("favorites")}>
           <Icon name="star" />
           Favorites
+        </button>
+        <button className={active === "trash" ? "active" : ""} aria-label="Recycle Bin" onClick={() => view("trash")}>
+          <Trash2 size={17} aria-hidden="true" />
+          Recycle Bin
         </button>
       </nav>
       <div className="sidebar-label">
@@ -206,7 +214,8 @@ export function Dashboard({ data }: { data: DashData }) {
   const navigate = (path: string) => start(() => router.push(path))
   const go = (p: Page) => navigate(p === "create" ? "/create" : p === "landing" ? "/" : "/dashboard")
 
-  const collectionTitle = { mine: "My boards", shared: "Shared with me", favorites: "Your favorites" }[data.view]
+  const collectionTitle = { mine: "My boards", shared: "Shared with me", favorites: "Your favorites", trash: "Recycle Bin" }[data.view]
+  const trashView = data.view === "trash"
 
   // Board opening loading state
   const [openingBoard, setOpeningBoard] = useState<string | null>(null)
@@ -215,20 +224,7 @@ export function Dashboard({ data }: { data: DashData }) {
     navigate(`/board/${id}`)
   }
 
-  // Template creation loading state
-  const [makingTemplate, setMakingTemplate] = useState<string | null>(null)
-  const make = (template: string) => {
-    setMakingTemplate(template)
-    start(async () => {
-      try {
-        const id = await createBoard({ template })
-        open(id)
-      } catch {
-        setError("Failed to create board")
-        setMakingTemplate(null)
-      }
-    })
-  }
+  const openTemplate = (template: string) => navigate(`/create?template=${encodeURIComponent(template)}`)
 
   // Card context menu state
   const [cardMenuOpen, setCardMenuOpen] = useState<string | null>(null)
@@ -301,12 +297,24 @@ export function Dashboard({ data }: { data: DashData }) {
 
   const handleDelete = async (boardId: string) => {
     setActionBusy(true)
-    try { await deleteBoard(boardId); router.refresh() }
-    catch { setError("Failed to delete board") }
-    finally { setActionBusy(false); setCardMenuOpen(null); setDeleteId(null) }
+    try {
+      await deleteBoard(boardId)
+      setCardMenuOpen(null)
+      setDeleteId(null)
+      router.refresh()
+      toast.success("Board moved to the Recycle Bin.", {
+        action: { label: "View bin", onClick: () => navigate("/dashboard?view=trash") },
+      })
+    } catch {
+      setError("Couldn’t move this board to the Recycle Bin. Try again.")
+    } finally {
+      setActionBusy(false)
+    }
   }
 
-  const [query, setQuery] = useState("")
+  const [boardQuery, setBoardQuery] = useState("")
+  const [trashQuery, setTrashQuery] = useState("")
+  const query = trashView ? trashQuery : boardQuery
   const [listView, setListView] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
   const sharedEmpty = data.view === "shared" && data.boards.length === 0
@@ -364,8 +372,8 @@ export function Dashboard({ data }: { data: DashData }) {
             <input
               ref={searchRef}
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search your boards..."
+              onChange={(e) => (trashView ? setTrashQuery : setBoardQuery)(e.target.value)}
+              placeholder={trashView ? "Search deleted items…" : "Search your boards..."}
             />
             <kbd>⌘ K</kbd>
           </div>
@@ -396,44 +404,44 @@ export function Dashboard({ data }: { data: DashData }) {
               <div className="template-row">
                 <button
                   className="template-card blank"
-                  onClick={() => make("Blank canvas")}
-                  disabled={makingTemplate === "Blank canvas" || isPending}
+                  onClick={() => openTemplate("Blank canvas")}
+                  disabled={isPending}
                 >
                   <div>
-                    {makingTemplate === "Blank canvas" ? <span style={{ fontSize: 20 }}>…</span> : <Icon name="plus" size={29} />}
+                    <Icon name="plus" size={29} />
                   </div>
                   <b>Blank board</b>
                   <small>Start from scratch</small>
                 </button>
                 <button
                   className="template-card brain"
-                  onClick={() => make("Brainstorm")}
-                  disabled={makingTemplate === "Brainstorm" || isPending}
+                  onClick={() => openTemplate("Brainstorm")}
+                  disabled={isPending}
                 >
                   <div>
-                    {makingTemplate === "Brainstorm" ? <span style={{ fontSize: 20 }}>…</span> : <><span>IDEA</span><i>WHY?</i><b>→</b></>}
+                    <span>IDEA</span><i>WHY?</i><b>→</b>
                   </div>
                   <b>Brainstorm</b>
                   <small>Let it all out</small>
                 </button>
                 <button
                   className="template-card notes"
-                  onClick={() => make("Study session")}
-                  disabled={makingTemplate === "Study session" || isPending}
+                  onClick={() => openTemplate("Study session")}
+                  disabled={isPending}
                 >
                   <div>
-                    {makingTemplate === "Study session" ? <span style={{ fontSize: 20 }}>…</span> : <><i /><i /><i /><i /></>}
+                    <i /><i /><i /><i />
                   </div>
                   <b>Study notes</b>
                   <small>Learn it your way</small>
                 </button>
                 <button
                   className="template-card map"
-                  onClick={() => make("Mind map")}
-                  disabled={makingTemplate === "Mind map" || isPending}
+                  onClick={() => openTemplate("Mind map")}
+                  disabled={isPending}
                 >
                   <div>
-                    {makingTemplate === "Mind map" ? <span style={{ fontSize: 20 }}>…</span> : <><span>goal</span><span>next</span><span>idea</span></>}
+                    <span>goal</span><span>next</span><span>idea</span>
                   </div>
                   <b>Mind map</b>
                   <small>Connect the dots</small>
@@ -449,7 +457,7 @@ export function Dashboard({ data }: { data: DashData }) {
             ) : (
               <h2>Recent boards</h2>
             )}
-            <div className={sharedEmpty ? "hidden" : "view-btns"}>
+            <div className={sharedEmpty || trashView ? "hidden" : "view-btns"}>
               <button
                 type="button"
                 className={!listView ? "active" : ""}
@@ -470,6 +478,7 @@ export function Dashboard({ data }: { data: DashData }) {
               </button>
             </div>
           </div>
+          {trashView && <RecycleBin items={data.recycleBin} query={query} />}
           {data.view === "mine" && boards.length === 0 && (
             <p>{data.boards.length ? "No boards match your search." : "You don’t own any boards in this workspace yet."}</p>
           )}
@@ -686,14 +695,14 @@ export function Dashboard({ data }: { data: DashData }) {
                     {/* Delete */}
                     {deleteId === board.id ? (
                       <div style={{ padding: "6px 12px" }}>
-                        <p style={{ margin: "0 0 6px", fontSize: 13, color: "var(--red, #e55)" }}>Delete for everyone?</p>
+                        <p style={{ margin: "0 0 6px", fontSize: 13 }}>Move this board to the Recycle Bin for 30 days?</p>
                         <div style={{ display: "flex", gap: 6 }}>
                           <button
                             onClick={() => handleDelete(board.id)}
                             disabled={actionBusy}
                             style={{ flex: 1, fontSize: 13, padding: "4px 8px", borderRadius: 6, background: "var(--red, #e55)", color: "#fff", border: "none", cursor: "pointer" }}
                           >
-                            {actionBusy ? "…" : "Confirm"}
+                            {actionBusy ? "…" : "Move to bin"}
                           </button>
                           <button
                             onClick={() => setDeleteId(null)}
@@ -703,7 +712,7 @@ export function Dashboard({ data }: { data: DashData }) {
                           </button>
                         </div>
                       </div>
-                    ) : (
+                    ) : (board.owned || data.current.owned) && (
                       <button
                         disabled={actionBusy}
                         onClick={() => setDeleteId(board.id)}

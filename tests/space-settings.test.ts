@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const { getMemberWorkspace, requireUser, updateWorkspace, getCookie, deleteCookie } = vi.hoisted(() => ({
+const { getMemberWorkspace, getWorkspaces, requireUser, updateWorkspace, getCookie, deleteCookie } = vi.hoisted(() => ({
   getMemberWorkspace: vi.fn(),
+  getWorkspaces: vi.fn(),
   requireUser: vi.fn(),
   updateWorkspace: vi.fn(),
   getCookie: vi.fn(),
@@ -10,11 +11,10 @@ const { getMemberWorkspace, requireUser, updateWorkspace, getCookie, deleteCooki
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: getCookie, delete: deleteCookie }) }))
-vi.mock("@/lib/files", () => ({ deleteBoardFiles: vi.fn() }))
 vi.mock("@/lib/models", () => ({ Workspace: { updateOne: updateWorkspace } }))
-vi.mock("@/lib/session", () => ({ getMemberWorkspace, requireUser }))
+vi.mock("@/lib/session", () => ({ getMemberWorkspace, getWorkspaces, requireUser }))
 
-import { deleteSpace, updateSpaceSettings } from "@/app/actions"
+import { deleteSpace, getSpaceInvite, updateSpaceSettings } from "@/app/actions"
 
 const spaceId = "000000000000000000000001"
 const filter = { _id: spaceId, ownerId: "owner", deletedAt: null }
@@ -43,5 +43,24 @@ describe("space settings", () => {
     await expect(updateSpaceSettings(spaceId, "Design", "dot")).rejects.toThrow("Only the space owner")
     await expect(deleteSpace(spaceId)).rejects.toThrow("Only the space owner")
     expect(updateWorkspace).not.toHaveBeenCalled()
+  })
+})
+
+describe("space invites", () => {
+  it("returns the existing invite for the active space", async () => {
+    requireUser.mockResolvedValue({ id: "member" })
+    getWorkspaces.mockResolvedValue({ current: { id: spaceId } })
+    getMemberWorkspace.mockResolvedValue({ name: "Design studio", inviteCode: "invite-code" })
+
+    await expect(getSpaceInvite()).resolves.toEqual({ name: "Design studio", path: "/join/invite-code" })
+    expect(getMemberWorkspace).toHaveBeenLastCalledWith("member", spaceId)
+  })
+
+  it("withholds the invite if access to the active space was revoked", async () => {
+    requireUser.mockResolvedValue({ id: "former-member" })
+    getWorkspaces.mockResolvedValue({ current: { id: spaceId } })
+    getMemberWorkspace.mockResolvedValue(null)
+
+    await expect(getSpaceInvite()).rejects.toThrow("You no longer have access")
   })
 })

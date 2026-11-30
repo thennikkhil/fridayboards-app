@@ -84,7 +84,7 @@ export function SpaceSettings({ space, onClose }: { space: SpaceSummary; onClose
             <div className="space-setting-row">
               {confirmDelete ? (
                 <>
-                  <div><h3>Delete this space?</h3><p>Everyone will lose access to this space and its boards.</p></div>
+                  <div><h3>Delete this space?</h3><p>Members will lose access. You can restore the space and its boards from the Recycle Bin for 30 days.</p></div>
                   <div className="space-confirm-actions">
                     <button type="button" className="space-setting-button" autoFocus disabled={busy} onClick={() => setConfirmDelete(false)}>Cancel</button>
                     <button type="button" className="space-setting-button danger" disabled={busy}

@@ -9,7 +9,6 @@ const { findBoard, updateBoard, isMember, requireUser } = vi.hoisted(() => ({
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
 vi.mock("@/lib/db", () => ({ connectDb: vi.fn() }))
-vi.mock("@/lib/files", () => ({ deleteBoardFiles: vi.fn() }))
 vi.mock("@/lib/session", () => ({
   getUser: requireUser,
   requireUser,
@@ -18,7 +17,7 @@ vi.mock("@/lib/session", () => ({
 }))
 vi.mock("@/lib/models", () => ({
   Board: {
-    findById: () => ({ lean: findBoard, select: () => ({ lean: findBoard }) }),
+    findOne: () => ({ lean: findBoard, select: () => ({ lean: findBoard }) }),
     updateOne: updateBoard,
   },
 }))
@@ -53,13 +52,13 @@ describe("board thumbnails", () => {
   it("stores the new image and version together, then removes both", async () => {
     await updateBoardThumbnail(boardId, upload(Uint8Array.from(Buffer.from(webp, "base64"))))
     expect(updateBoard).toHaveBeenCalledWith(
-      { _id: boardId, ownerId: "owner" },
+      { _id: boardId, ownerId: "owner", deletedAt: null },
       { $set: { thumbnailData: webp, thumbnailVersion: expect.any(String) } },
     )
 
     await updateBoardThumbnail(boardId, null)
     expect(updateBoard).toHaveBeenLastCalledWith(
-      { _id: boardId, ownerId: "owner" },
+      { _id: boardId, ownerId: "owner", deletedAt: null },
       { $unset: { thumbnailData: 1, thumbnailVersion: 1 } },
     )
   })
