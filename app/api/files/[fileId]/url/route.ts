@@ -22,7 +22,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
       return jsonError(403, "You don't have access to this file.");
     }
 
-    const url = await presignDownload(file.key, file.name, EXPIRES_IN);
+    const url = await presignDownload(file.key, file.name, EXPIRES_IN, file.contentType);
     return Response.json({ url, expiresIn: EXPIRES_IN });
   } catch (error) {
     console.error("[files] url failed:", error);

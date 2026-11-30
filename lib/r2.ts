@@ -43,13 +43,13 @@ export function presignUpload(key: string, contentType: string, expiresIn = 300)
   );
 }
 
-export function presignDownload(key: string, fileName: string, expiresIn = 600) {
+export function presignDownload(key: string, fileName: string, expiresIn = 600, contentType = "application/pdf") {
   return getSignedUrl(
     r2(),
     new GetObjectCommand({
       Bucket: bucket(),
       Key: key,
-      ResponseContentType: "application/pdf",
+      ResponseContentType: contentType,
       ResponseContentDisposition: `inline; filename*=UTF-8''${encodeURIComponent(fileName)}`,
     }),
     { expiresIn },

@@ -1,5 +1,6 @@
 import getStroke from 'perfect-freehand';
 import type { Layer } from '@/lib/liveblocks-types';
+import { ImageLayer } from './image-layer';
 
 export type Item = Layer & { id: string };
 
@@ -26,6 +27,7 @@ export const glow = { filter: 'drop-shadow(0 0 5px rgba(47,123,255,.7))' };
 export const lineCount = (t = '') => t.split('\n').length;
 
 export function renderLayer(l: Item, hide: string | null = null) {
+  if (l.kind === 'image') return <ImageLayer key={`${l.id}:${l.fileId}`} item={l} />;
   const hidden = hide === l.id; // text is being edited in the overlay
   if (l.kind === 'path')
     return (
