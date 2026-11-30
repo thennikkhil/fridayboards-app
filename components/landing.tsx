@@ -1,7 +1,9 @@
 "use client"
-import { Icon, Logo, type Page } from "./ui-kit"
+import { useRouter } from "next/navigation"
+import { Icon, Logo } from "./ui-kit"
 
-export function Landing({ go }: { go: (page: Page) => void }) {
+export function Landing() {
+  const router = useRouter()
   return (
     <div className="landing">
       <nav className="topnav">
@@ -11,10 +13,10 @@ export function Landing({ go }: { go: (page: Page) => void }) {
           <a href="#students">For students</a>
         </div>
         <div className="nav-actions">
-          <button className="text-btn" onClick={() => go("auth")}>
+          <button className="text-btn" onClick={() => router.push("/auth")}>
             Log in
           </button>
-          <button className="ink-btn small" onClick={() => go("auth")}>
+          <button className="ink-btn small" onClick={() => router.push("/auth")}>
             Start creating <Icon name="arrow" size={16} />
           </button>
         </div>
@@ -36,7 +38,7 @@ export function Landing({ go }: { go: (page: Page) => void }) {
               and beautifully organized chaos.
             </p>
             <div className="hero-actions">
-              <button className="coral-btn" onClick={() => go("dashboard")}>
+              <button className="coral-btn" onClick={() => router.push("/dashboard")}>
                 Create your first board <Icon name="arrow" />
               </button>
               <button
@@ -203,7 +205,7 @@ export function Landing({ go }: { go: (page: Page) => void }) {
       <footer className="landing-footer">
         <Logo />
         <span>Make space for good ideas.</span>
-        <button onClick={() => go("auth")}>
+        <button onClick={() => router.push("/auth")}>
           Join the club <Icon name="arrow" size={16} />
         </button>
       </footer>
