@@ -1,13 +1,13 @@
 "use client"
 import { useState, useTransition, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
-import { authClient } from "@/lib/auth-client"
+import { ProfileDialog } from "./profile-controls"
 import { createBoard, createWorkspace, deleteBoard, renameBoard, switchWorkspace, toggleFavorite } from "@/app/actions"
 import { Icon, Logo, type Page } from "./ui-kit"
 
 export type BoardCard = { id: string; title: string; meta: string; kind: string; people: string[]; favorite: boolean }
 export type DashData = {
-  user: { id: string; name: string }
+  user: { id: string; name: string; email: string; emailVerified: boolean }
   workspaces: { id: string; name: string }[]
   current: { id: string; name: string }
   boards: BoardCard[]
@@ -33,15 +33,13 @@ function Sidebar({
   const view = (v: string) => navigate(v === "home" ? "/dashboard" : `/dashboard?view=${v}`)
   const dots = ["coral", "blue", "yellow"]
 
+  const [profileOpen, setProfileOpen] = useState(false)
+
   // New workspace inline form
   const [newSpaceOpen, setNewSpaceOpen] = useState(false)
   const [newSpaceName, setNewSpaceName] = useState("")
   const [spaceBusy, setSpaceBusy] = useState(false)
   const spaceInputRef = useRef<HTMLInputElement>(null)
-
-  // Logout confirm state
-  const [logoutConfirm, setLogoutConfirm] = useState(false)
-  const [logoutBusy, setLogoutBusy] = useState(false)
 
   useEffect(() => {
     if (newSpaceOpen) spaceInputRef.current?.focus()
@@ -60,18 +58,6 @@ function Sidebar({
       onError("Failed to create workspace")
     } finally {
       setSpaceBusy(false)
-    }
-  }
-
-  const handleLogout = async () => {
-    setLogoutBusy(true)
-    try {
-      await authClient.signOut()
-      location.href = "/"
-    } catch {
-      onError("Sign-out failed")
-      setLogoutBusy(false)
-      setLogoutConfirm(false)
     }
   }
 
@@ -153,24 +139,14 @@ function Sidebar({
         ))}
       </nav>
       <div className="sidebar-bottom">
-        <div className="user">
+        <button type="button" className="user dashboard-profile" aria-label="View profile" aria-haspopup="dialog" onClick={() => setProfileOpen(true)}>
           <span className="av a1">{data.user.name[0]?.toUpperCase()}</span>
-          <div>
-            <b>{data.user.name}</b>
-            <small>Free plan</small>
-          </div>
-          {logoutConfirm ? (
-            <div className="logout-confirm">
-              <span>Sign out?</span>
-              <button onClick={handleLogout} disabled={logoutBusy} style={{ color: "var(--red, #e55)" }}>
-                {logoutBusy ? "…" : "Yes"}
-              </button>
-              <button onClick={() => setLogoutConfirm(false)}>No</button>
-            </div>
-          ) : (
-            <button onClick={() => setLogoutConfirm(true)}>•••</button>
-          )}
-        </div>
+          <span className="profile-link-label"><b>{data.user.name}</b><small>View profile</small></span>
+          <Icon name="arrow" size={16} />
+        </button>
+        {profileOpen && (
+          <ProfileDialog user={data.user} workspace={data.current.name} onClose={() => setProfileOpen(false)} />
+        )}
       </div>
     </aside>
   )
@@ -265,6 +241,7 @@ export function Dashboard({ data }: { data: DashData }) {
   )
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (document.querySelector("dialog:modal")) return
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault()
         searchRef.current?.focus()

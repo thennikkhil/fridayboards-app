@@ -104,3 +104,28 @@ it("resets a verified account password, consumes the link, and revokes the prior
     vi.unstubAllEnvs()
   }
 })
+
+it("expires the session and workspace cookies and rejects the old session after sign-out", async () => {
+  const { origin, server, send, post } = await setupAuth()
+  try {
+    await post("sign-up/email", { name: "Test", email: "user@example.test", password: "test-password" })
+    const link = JSON.parse(String(send.mock.calls[0][1].body)).text.split("\n\n")[1]
+    const confirmed = await server.handler(new Request(link))
+    const session = confirmed.headers.getSetCookie().find(value => value.includes("session_token="))?.split(";")[0]
+    expect(session).toBeTruthy()
+    const cookie = session + "; ws=test-workspace"
+    const sessionRequest = () => server.handler(new Request(origin + "/api/auth/get-session", { headers: { cookie } }))
+    expect(await (await sessionRequest()).json()).toHaveProperty("user.name", "Test")
+    const response = await server.handler(new Request(origin + "/api/auth/sign-out", {
+      method: "POST", headers: { cookie, origin, "Content-Type": "application/json" }, body: "{}",
+    }))
+    expect(response.status).toBe(200)
+    const expired = response.headers.getSetCookie().filter(value => /Max-Age=0/i.test(value))
+    expect(expired.some(value => value.includes("session_token="))).toBe(true)
+    expect(expired.some(value => value.startsWith("ws=") && value.includes("Path=/"))).toBe(true)
+    expect(await (await sessionRequest()).json()).toBeNull()
+  } finally {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  }
+})

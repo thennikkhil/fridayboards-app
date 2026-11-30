@@ -1,6 +1,6 @@
 import { betterAuth } from "better-auth"
 import { mongodbAdapter } from "better-auth/adapters/mongodb"
-import { APIError } from "better-auth/api"
+import { APIError, createAuthMiddleware } from "better-auth/api"
 import { nextCookies } from "better-auth/next-js"
 import { mongoClient } from "./db"
 
@@ -65,5 +65,12 @@ export const auth = betterAuth({
   socialProviders: process.env.GOOGLE_CLIENT_ID
     ? { google: { clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET! } }
     : {},
+  hooks: {
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/sign-out") {
+        ctx.setCookie("ws", "", { path: "/", maxAge: 0, httpOnly: true, sameSite: "lax" })
+      }
+    }),
+  },
   plugins: [nextCookies()],
 })
