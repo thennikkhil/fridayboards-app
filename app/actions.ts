@@ -16,6 +16,9 @@ const OBJECT_ID = /^[0-9a-f]{24}$/
 
 async function boardAccess(boardId: string, deleted = false) {
   const user = await requireUser()
+  if (typeof boardId !== "string" || !OBJECT_ID.test(boardId.toLowerCase())) {
+    throw new Error("Invalid board ID")
+  }
   await connectDb()
   const board = await Board.findOne({
     _id: boardId, deletedAt: deleted ? { $gt: recycleBinCutoff() } : null,
@@ -95,7 +98,11 @@ export async function createBoard(input: { title?: string; template?: string }) 
 
 export async function renameBoard(id: string, t: string) {
   const { board } = await boardAccess(id)
-  await Board.updateOne({ _id: board._id, deletedAt: null }, { title: title.parse(t) })
+  const result = await Board.updateOne(
+    { _id: board._id, workspaceId: board.workspaceId, deletedAt: null },
+    { $set: { title: title.parse(t) } },
+  )
+  if (!result.matchedCount) throw new Error("This board is no longer available")
   revalidatePath("/dashboard")
 }
 

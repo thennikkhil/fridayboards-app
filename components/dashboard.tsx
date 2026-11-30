@@ -2,12 +2,14 @@
 import { useState, useTransition, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { Settings, Trash2 } from "lucide-react"
+import { Ellipsis, ImageOff, ImagePlus, Pencil, Settings, Star, Trash2 } from "lucide-react"
 import { RecycleBin } from "./recycle-bin"
+import { BoardRenameDialog } from "./board-rename-dialog"
+import { BoardThumbnailDialog } from "./board-thumbnail-dialog"
 import type { RecycleBinItem } from "@/lib/recycle-bin"
 import { ProfileDialog } from "./profile-controls"
 import { SpaceMark, SpaceSettings, type SpaceSummary } from "./space-settings"
-import { createWorkspace, deleteBoard, renameBoard, switchWorkspace, toggleFavorite, updateBoardThumbnail } from "@/app/actions"
+import { createWorkspace, deleteBoard, switchWorkspace, toggleFavorite, updateBoardThumbnail } from "@/app/actions"
 import { Icon, Logo, type Page } from "./ui-kit"
 
 export type BoardCard = {
@@ -26,33 +28,40 @@ export type DashData = {
   current: SpaceSummary
   boards: BoardCard[]
   view: string
-  dateLabel: string
   recycleBin: RecycleBinItem[]
 }
 
-const thumbnailTypes = ["image/jpeg", "image/png", "image/webp"]
-const thumbnailSizeLimit = 12 * 1024 * 1024
+function DashboardGreeting({ name }: { name: string }) {
+  const [now, setNow] = useState<Date | null>(null)
 
-async function prepareThumbnail(file: File) {
-  const bitmap = await createImageBitmap(file)
-  const canvas = document.createElement("canvas")
-  canvas.width = 640
-  canvas.height = 360
-  try {
-    const context = canvas.getContext("2d")
-    if (!context) throw new Error("Image processing is unavailable")
-    const scale = Math.max(canvas.width / bitmap.width, canvas.height / bitmap.height)
-    const width = bitmap.width * scale
-    const height = bitmap.height * scale
-    context.drawImage(bitmap, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height)
-  } finally {
-    bitmap.close()
-  }
-  const thumbnail = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.8))
-  if (!thumbnail || thumbnail.type !== "image/webp") throw new Error("Could not encode thumbnail")
-  const formData = new FormData()
-  formData.set("thumbnail", thumbnail, "thumbnail.webp")
-  return formData
+  useEffect(() => {
+    const update = () => setNow(new Date())
+    update()
+    const timer = window.setInterval(update, 60_000)
+    window.addEventListener("focus", update)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener("focus", update)
+    }
+  }, [])
+
+  const hour = now?.getHours() ?? 0
+  let greeting = "Hello"
+  if (hour >= 17) greeting = "Good evening"
+  else if (hour >= 12) greeting = "Good afternoon"
+  else if (hour >= 5) greeting = "Good morning"
+
+  const dateLabel = now?.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }).toUpperCase()
+
+  return (
+    <div>
+      <span className="kicker">{dateLabel ?? "\u00a0"}</span>
+      <h1>
+        {greeting}, {name.trim().split(/\s+/)[0]} <span className="tiny-sun" aria-hidden="true">✦</span>
+      </h1>
+      <p>Pick up where you left off or start a new board.</p>
+    </div>
+  )
 }
 
 function Sidebar({
@@ -228,11 +237,10 @@ export function Dashboard({ data }: { data: DashData }) {
 
   // Card context menu state
   const [cardMenuOpen, setCardMenuOpen] = useState<string | null>(null)
-  const [renameId, setRenameId] = useState<string | null>(null)
-  const [renameVal, setRenameVal] = useState("")
+  const [boardToRename, setBoardToRename] = useState<BoardCard | null>(null)
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [actionBusy, setActionBusy] = useState(false)
-  const thumbnailInputRef = useRef<HTMLInputElement>(null)
+  const [thumbnailBoardId, setThumbnailBoardId] = useState<string | null>(null)
 
   // Error banner
   const [error, setError] = useState("")
@@ -244,6 +252,7 @@ export function Dashboard({ data }: { data: DashData }) {
 
   // Close menu on outside click
   const menuRef = useRef<HTMLDivElement>(null)
+  const menuTriggerRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!cardMenuOpen) return
     const handler = (e: MouseEvent) => {
@@ -253,7 +262,6 @@ export function Dashboard({ data }: { data: DashData }) {
         !menuRef.current?.contains(e.target)
       ) {
         setCardMenuOpen(null)
-        setRenameId(null)
         setDeleteId(null)
       }
     }
@@ -268,31 +276,17 @@ export function Dashboard({ data }: { data: DashData }) {
     finally { setActionBusy(false); setCardMenuOpen(null) }
   }
 
-  const handleThumbnail = async (boardId: string, file: File | null) => {
-    if (file && (!thumbnailTypes.includes(file.type) || file.size > thumbnailSizeLimit)) {
-      setError("Choose a JPG, PNG, or WebP image up to 12 MB.")
-      return
-    }
+  const handleRemoveThumbnail = async (boardId: string) => {
     setActionBusy(true)
     try {
-      const formData = file ? await prepareThumbnail(file) : null
-      await updateBoardThumbnail(boardId, formData)
+      await updateBoardThumbnail(boardId, null)
       router.refresh()
-      setCardMenuOpen((current) => current === boardId ? null : current)
+      setCardMenuOpen(null)
     } catch {
-      setError(file ? "Could not set the thumbnail. Try another image." : "Could not remove the thumbnail.")
+      setError("Could not remove the thumbnail.")
     } finally {
       setActionBusy(false)
     }
-  }
-
-  const handleRenameSubmit = async (boardId: string) => {
-    const name = renameVal.trim()
-    if (!name) return
-    setActionBusy(true)
-    try { await renameBoard(boardId, name); router.refresh() }
-    catch { setError("Failed to rename board") }
-    finally { setActionBusy(false); setCardMenuOpen(null); setRenameId(null) }
   }
 
   const handleDelete = async (boardId: string) => {
@@ -381,13 +375,7 @@ export function Dashboard({ data }: { data: DashData }) {
         {!collectionTitle && (
           <>
             <section className="welcome-row">
-              <div>
-                <span className="kicker">{data.dateLabel}</span>
-                <h1>
-                  Morning, {data.user.name.split(" ")[0]} <span className="tiny-sun">✦</span>
-                </h1>
-                <p>What are we making sense of today?</p>
-              </div>
+              <DashboardGreeting name={data.user.name} />
               <div className="daily-note">
                 <b>tiny reminder</b>
                 <p>You don't need to have it all figured out.</p>
@@ -587,139 +575,110 @@ export function Dashboard({ data }: { data: DashData }) {
                   className="card-menu"
                   aria-label={`Actions for ${board.title}`}
                   aria-expanded={cardMenuOpen === board.id}
+                  aria-controls={cardMenuOpen === board.id ? `board-actions-${board.id}` : undefined}
+                  ref={cardMenuOpen === board.id ? menuTriggerRef : undefined}
                   onClick={() => {
                     setCardMenuOpen(cardMenuOpen === board.id ? null : board.id)
-                    setRenameId(null)
-                    setRenameVal(board.title)
                     setDeleteId(null)
                   }}
                 >
-                  {board.favorite ? "★ " : ""}•••
+                  {board.favorite && <Star className="card-favorite-mark" size={12} aria-hidden="true" />}
+                  <Ellipsis size={17} aria-hidden="true" />
                 </button>
 
-                {/* Card context menu dropdown */}
                 {cardMenuOpen === board.id && (
                   <div
+                    id={`board-actions-${board.id}`}
                     ref={menuRef}
                     className="card-dropdown"
-                    style={{
-                      position: "absolute",
-                      top: 36,
-                      right: 8,
-                      zIndex: 100,
-                      background: "var(--surface, #fff)",
-                      border: "1px solid var(--border, #e0e0e0)",
-                      borderRadius: 10,
-                      boxShadow: "0 4px 20px rgba(0,0,0,.12)",
-                      minWidth: 180,
-                      padding: "6px 0",
+                    role="group"
+                    aria-label="Board actions"
+                    onKeyDown={(event) => {
+                      if (event.key !== "Escape" || actionBusy) return
+                      event.stopPropagation()
+                      setCardMenuOpen(null)
+                      setDeleteId(null)
+                      menuTriggerRef.current?.focus()
                     }}
-                    onClick={(e) => e.stopPropagation()}
                   >
-                    {/* Favourite */}
-                    <button
-                      disabled={actionBusy}
-                      onClick={() => handleFavorite(board)}
-                      style={{ display: "block", width: "100%", textAlign: "left", padding: "8px 16px", background: "none", border: "none", cursor: "pointer" }}
-                    >
-                      ⭐ {board.favorite ? "Unfavourite" : "Favourite"}
-                    </button>
-
-                    {board.owned && (
-                      <>
-                        <input
-                          ref={thumbnailInputRef}
-                          type="file"
-                          hidden
-                          accept={thumbnailTypes.join(",")}
-                          onChange={(event) => {
-                            const file = event.currentTarget.files?.[0]
-                            event.currentTarget.value = ""
-                            if (file) void handleThumbnail(board.id, file)
-                          }}
-                        />
-                        <button
-                          className="card-thumbnail-action"
-                          type="button"
-                          disabled={actionBusy}
-                          onClick={() => thumbnailInputRef.current?.click()}
-                        >
-                          <Icon name="image" size={16} />
-                          {board.thumbnailUrl ? "Change thumbnail" : "Set thumbnail"}
-                        </button>
-                        {board.thumbnailUrl && (
-                          <button
-                            className="card-thumbnail-action"
-                            type="button"
-                            disabled={actionBusy}
-                            onClick={() => void handleThumbnail(board.id, null)}
-                          >
-                            <Icon name="image" size={16} /> Remove thumbnail
-                          </button>
-                        )}
-                      </>
-                    )}
-
-                    {/* Rename */}
-                    {renameId === board.id ? (
-                      <div style={{ padding: "6px 12px", display: "flex", gap: 6 }}>
-                        <input
-                          autoFocus
-                          value={renameVal}
-                          onChange={(e) => setRenameVal(e.target.value)}
-                          disabled={actionBusy}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") handleRenameSubmit(board.id)
-                            if (e.key === "Escape") setRenameId(null)
-                          }}
-                          style={{ flex: 1, fontSize: 13, padding: "4px 6px", borderRadius: 6, border: "1px solid var(--border, #ccc)" }}
-                        />
-                        <button
-                          onClick={() => handleRenameSubmit(board.id)}
-                          disabled={actionBusy || !renameVal.trim()}
-                          style={{ fontSize: 13, padding: "4px 8px", borderRadius: 6, background: "var(--accent, #6c63ff)", color: "#fff", border: "none", cursor: "pointer" }}
-                        >
-                          {actionBusy ? "…" : "OK"}
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        disabled={actionBusy}
-                        onClick={() => { setRenameId(board.id); setRenameVal(board.title) }}
-                        style={{ display: "block", width: "100%", textAlign: "left", padding: "8px 16px", background: "none", border: "none", cursor: "pointer" }}
-                      >
-                        ✏️ Rename
-                      </button>
-                    )}
-
-                    {/* Delete */}
                     {deleteId === board.id ? (
-                      <div style={{ padding: "6px 12px" }}>
-                        <p style={{ margin: "0 0 6px", fontSize: 13 }}>Move this board to the Recycle Bin for 30 days?</p>
-                        <div style={{ display: "flex", gap: 6 }}>
+                      <div className="card-action-panel">
+                        <strong>Move to Recycle Bin?</strong>
+                        <p>You can restore this board within 30 days.</p>
+                        <div className="card-action-footer">
+                          <button type="button" autoFocus onClick={() => setDeleteId(null)} disabled={actionBusy}>Cancel</button>
                           <button
-                            onClick={() => handleDelete(board.id)}
+                            type="button"
+                            className="card-action-primary card-action-danger"
+                            onClick={() => void handleDelete(board.id)}
                             disabled={actionBusy}
-                            style={{ flex: 1, fontSize: 13, padding: "4px 8px", borderRadius: 6, background: "var(--red, #e55)", color: "#fff", border: "none", cursor: "pointer" }}
                           >
-                            {actionBusy ? "…" : "Move to bin"}
-                          </button>
-                          <button
-                            onClick={() => setDeleteId(null)}
-                            style={{ flex: 1, fontSize: 13, padding: "4px 8px", borderRadius: 6, background: "none", border: "1px solid var(--border, #ccc)", cursor: "pointer" }}
-                          >
-                            Cancel
+                            {actionBusy ? "Moving…" : "Move to bin"}
                           </button>
                         </div>
                       </div>
-                    ) : (board.owned || data.current.owned) && (
-                      <button
-                        disabled={actionBusy}
-                        onClick={() => setDeleteId(board.id)}
-                        style={{ display: "block", width: "100%", textAlign: "left", padding: "8px 16px", background: "none", border: "none", cursor: "pointer", color: "var(--red, #e55)" }}
-                      >
-                        🗑 Delete
-                      </button>
+                    ) : (
+                      <>
+                        <button type="button" className="card-action" disabled={actionBusy} onClick={() => void handleFavorite(board)}>
+                          <Star size={16} aria-hidden="true" />
+                          {board.favorite ? "Remove from favorites" : "Add to favorites"}
+                        </button>
+
+                        {board.owned && (
+                          <>
+                            <button
+                              type="button"
+                              className="card-action"
+                              disabled={actionBusy}
+                              aria-haspopup="dialog"
+                              onClick={() => {
+                                menuTriggerRef.current?.focus()
+                                setCardMenuOpen(null)
+                                setThumbnailBoardId(board.id)
+                              }}
+                            >
+                              <ImagePlus size={16} aria-hidden="true" />
+                              {board.thumbnailUrl ? "Change thumbnail" : "Set thumbnail"}
+                            </button>
+                            {board.thumbnailUrl && (
+                              <button
+                                type="button"
+                                className="card-action"
+                                disabled={actionBusy}
+                                onClick={() => void handleRemoveThumbnail(board.id)}
+                              >
+                                <ImageOff size={16} aria-hidden="true" /> Remove thumbnail
+                              </button>
+                            )}
+                          </>
+                        )}
+
+                        <button
+                          type="button"
+                          className="card-action"
+                          disabled={actionBusy}
+                          aria-haspopup="dialog"
+                          onClick={() => {
+                            menuTriggerRef.current?.focus()
+                            setCardMenuOpen(null)
+                            setBoardToRename(board)
+                          }}
+                        >
+                          <Pencil size={16} aria-hidden="true" /> Rename
+                        </button>
+                        {(board.owned || data.current.owned) && (
+                          <div className="card-action-divider">
+                            <button
+                              type="button"
+                              className="card-action card-action-destructive"
+                              disabled={actionBusy}
+                              onClick={() => setDeleteId(board.id)}
+                            >
+                              <Trash2 size={16} aria-hidden="true" /> Delete
+                            </button>
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
                 )}
@@ -728,6 +687,26 @@ export function Dashboard({ data }: { data: DashData }) {
           </div>
         </section>
       </main>
+      {boardToRename && (
+        <BoardRenameDialog
+          board={boardToRename}
+          onClose={() => setBoardToRename(null)}
+          onRenamed={() => {
+            router.refresh()
+            toast.success("Board renamed.")
+          }}
+        />
+      )}
+      {thumbnailBoardId && (
+        <BoardThumbnailDialog
+          boardId={thumbnailBoardId}
+          onClose={() => setThumbnailBoardId(null)}
+          onSaved={() => {
+            router.refresh()
+            toast.success("Thumbnail saved.")
+          }}
+        />
+      )}
     </div>
   )
 }
