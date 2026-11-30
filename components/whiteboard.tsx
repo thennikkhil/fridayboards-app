@@ -16,13 +16,14 @@ import {
   useCanRedo,
 } from '@liveblocks/react/suspense';
 import { nanoid } from 'nanoid';
-import { NotebookPen, Video } from 'lucide-react';
+import { Focus, ImagePlus, NotebookPen, Video } from 'lucide-react';
 import { toast } from 'sonner';
 import { renameBoard } from '@/app/actions';
 import type { Layer, WidgetLayer } from '@/lib/liveblocks-types';
 import { isFromWidgetBody } from '@/lib/utils/widget-events';
 import { AddPdfButton } from './widgets/pdf/add-pdf-button';
-import { useCanvasPdfDrop } from './widgets/pdf/use-canvas-pdf-drop';
+import { IMAGE_TYPES } from '@/lib/board-file-types';
+import { useCanvasMedia } from './widgets/use-canvas-media';
 import { WIDGETS, type WSnap, type WidgetData } from './widgets/registry';
 import { WidgetShell } from './widgets/widget-shell';
 import { Icon, type IconName } from './ui-kit';
@@ -50,7 +51,7 @@ const HINTS: Record<string, string> = {
   text: 'Click to place text, then just type. Double-click any text, note or shape to edit it.',
   shapes: 'Pick a shape from the little panel, then drag on the canvas. Double-click a shape to write inside it.',
   link: 'Click to drop a sticky note and type straight away. Double-click to edit it later.',
-  image: 'Pick a widget to drop it in the middle of your view. Drag its title bar to move it.',
+  image: 'Paste or drop an image, or choose Upload image. Select an image to move or resize it.',
   music: 'Focus tape is open — toggle it from the Music tool.',
   eraser: 'Drag over anything to erase it.',
 };
@@ -105,11 +106,14 @@ export function Whiteboard(props: Props) {
 type Gesture =
   | { t: 'pan'; sx: number; sy: number; cx: number; cy: number }
   | { t: 'move'; id: string; px: number; py: number; ox: number; oy: number }
-  | { t: 'resize'; id: string; ox: number; oy: number }
+  | { t: 'resize'; id: string; ox: number; oy: number; imageRatio?: number }
   | { t: 'draw'; pts: number[] }
   | { t: 'shape'; x: number; y: number }
   | { t: 'place'; x: number; y: number }
   | { t: 'erase' };
+
+const canvasOrigin = { x: 0, y: 0, s: 1 };
+const legacyImageHeaderHeight = 36;
 
 function Board({ board, user, inviteCode }: Props) {
   const router = useRouter();
@@ -122,18 +126,13 @@ function Board({ board, user, inviteCode }: Props) {
   const [player, setPlayer] = useState(false);
   const [shared, setShared] = useState(false);
   const [title, setTitle] = useState(board.title);
-  const [cam, setCam] = useState({ x: 0, y: 0, s: 1 });
+  const [cam, setCam] = useState(canvasOrigin);
   const [draft, setDraft] = useState<Layer | null>(null);
   const [pen, setPen] = useState<number[] | null>(null);
   const [goingHome, setGoingHome] = useState(false);
   const [titleSaved, setTitleSaved] = useState(true);
   const ref = useRef<HTMLElement>(null);
-  const isPdfOver = useCanvasPdfDrop({
-    canvasRef: ref,
-    camera: { x: cam.x, y: cam.y, scale: cam.s },
-    boardId: board.id,
-    userId: user.id,
-  });
+  const imageInput = useRef<HTMLInputElement>(null);
   const g = useRef<Gesture | null>(null);
   const space = useRef(false);
 
@@ -150,19 +149,6 @@ function Board({ board, user, inviteCode }: Props) {
 
   const layers = useStorage((root) => root.layers);
 
-  const items: Item[] = useMemo(() => {
-    return Object.entries(layers ?? {})
-      .map(([id, layer]) => {
-        const item = { ...layer, id } as Partial<Item> & { id: string };
-        if (item.points) item.points = [...item.points];
-        return item as Item;
-      })
-      .sort((a, b) => a.createdAt - b.createdAt);
-  }, [layers]);
-
-  const itemsRef = useRef(items);
-  itemsRef.current = items;
-
   const [focusedWidget, setFocusedWidget] = useState<string | null>(null);
   const wmap = useStorage((r) => r.widgets) as unknown as
     | ReadonlyMap<string, Omit<WSnap, 'id'>>
@@ -173,6 +159,33 @@ function Board({ board, user, inviteCode }: Props) {
       wmap instanceof Map ? Array.from(wmap.entries()) : Object.entries(wmap as object);
     return entries.map(([id, w]) => ({ id, ...w })).sort((a, b) => a.z - b.z);
   }, [wmap]);
+  const items: Item[] = useMemo(() => {
+    const layersOnCanvas: Item[] = Object.entries(layers ?? {}).map(([id, layer]) => ({
+      ...layer,
+      id,
+      ...(layer.points ? { points: [...layer.points] } : {}),
+    } as Item));
+    // Older boards saved images as widgets. Display their image area as an ordinary layer.
+    for (const widget of widgets) {
+      if (widget.widgetType !== 'image' || typeof widget.data.fileId !== 'string') continue;
+      layersOnCanvas.push({
+        id: widget.id,
+        kind: 'image',
+        x: widget.x,
+        y: widget.y + legacyImageHeaderHeight,
+        w: widget.w,
+        h: Math.max(1, widget.h - legacyImageHeaderHeight),
+        fill: 'none',
+        fileId: widget.data.fileId,
+        fileName: widget.title,
+        createdAt: widget.z,
+      });
+    }
+    return layersOnCanvas.sort((a, b) => a.createdAt - b.createdAt);
+  }, [layers, widgets]);
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+
   const insertWidget = useMutation(
     ({ storage }, id: string, w: Omit<WidgetLayer, 'data'>, data: LsonObject) => {
       let m = storage.get('widgets');
@@ -246,13 +259,53 @@ function Board({ board, user, inviteCode }: Props) {
     storage.get('layers').set(id, new LiveObject(l));
   }, []);
   const patch = useMutation(({ storage }, id: string, p: Partial<Layer>) => {
-    storage.get('layers').get(id)?.update(p);
+    const layer = storage.get('layers').get(id);
+    if (layer) {
+      layer.update(p);
+      return;
+    }
+    const widget = storage.get('widgets')?.get(id);
+    if (widget?.get('widgetType') !== 'image') return;
+    const { x, y, w, h } = p;
+    widget.update({
+      ...(x !== undefined ? { x } : {}),
+      ...(y !== undefined ? { y: y - legacyImageHeaderHeight } : {}),
+      ...(w !== undefined ? { w } : {}),
+      ...(h !== undefined ? { h: h + legacyImageHeaderHeight } : {}),
+    });
   }, []);
   const remove = useMutation(({ storage, setMyPresence }, ids: string[]) => {
-    const m = storage.get('layers');
-    ids.forEach((i) => m.delete(i));
+    const layers = storage.get('layers');
+    const widgets = storage.get('widgets');
+    for (const id of ids) {
+      if (layers.has(id)) layers.delete(id);
+      else if (widgets?.get(id)?.get('widgetType') === 'image') widgets.delete(id);
+    }
     setMyPresence({ selection: [] });
   }, []);
+
+  const media = useCanvasMedia({
+    canvasRef: ref,
+    camera: cam,
+    boardId: board.id,
+    userId: user.id,
+    onImage: (image, at) => {
+      const id = nanoid();
+      insert(id, {
+        kind: 'image',
+        x: at.x - image.w / 2,
+        y: at.y - image.h / 2,
+        w: image.w,
+        h: image.h,
+        fill: 'none',
+        fileId: image.fileId,
+        fileName: image.fileName,
+        createdAt: Date.now(),
+      });
+      update({ selection: [id] });
+      setTool('cursor');
+    },
+  });
 
   const saveTitle = () => {
     const t = title.trim();
@@ -325,9 +378,9 @@ function Board({ board, user, inviteCode }: Props) {
     zoomAt(r.width / 2, r.height / 2, f);
   };
   const fit = () => {
-    const ls = itemsRef.current;
+    const ls = [...itemsRef.current, ...widgets.filter((widget) => widget.widgetType !== 'image')];
     const r = ref.current!.getBoundingClientRect();
-    if (!ls.length) return setCam({ x: 0, y: 0, s: 1 });
+    if (!ls.length) return setCam(canvasOrigin);
     const x0 = Math.min(...ls.map((l) => l.x)),
       y0 = Math.min(...ls.map((l) => l.y));
     const x1 = Math.max(...ls.map((l) => l.x + l.w)),
@@ -420,7 +473,10 @@ function Board({ board, user, inviteCode }: Props) {
         Math.abs(p.y - (cur.y + cur.h)) < 12 / cam.s
       ) {
         history.pause();
-        g.current = { t: 'resize', id: cur.id, ox: cur.x, oy: cur.y };
+        g.current = {
+          t: 'resize', id: cur.id, ox: cur.x, oy: cur.y,
+          imageRatio: cur.kind === 'image' ? cur.h / cur.w : undefined,
+        };
         return;
       }
       const h = hit(p);
@@ -456,9 +512,17 @@ function Board({ board, user, inviteCode }: Props) {
     if (s.t === 'pan')
       setCam((c) => ({ ...c, x: s.cx + e.clientX - s.sx, y: s.cy + e.clientY - s.sy }));
     else if (s.t === 'move') patch(s.id, { x: s.ox + p.x - s.px, y: s.oy + p.y - s.py });
-    else if (s.t === 'resize')
-      patch(s.id, { w: Math.max(30, p.x - s.ox), h: Math.max(30, p.y - s.oy) });
-    else if (s.t === 'draw') {
+    else if (s.t === 'resize') {
+      const w = p.x - s.ox;
+      const h = p.y - s.oy;
+      if (s.imageRatio) {
+        const ratio = s.imageRatio;
+        const width = Math.max(8, (w + h * ratio) / (1 + ratio * ratio));
+        patch(s.id, { w: width, h: width * ratio });
+      } else {
+        patch(s.id, { w: Math.max(30, w), h: Math.max(30, h) });
+      }
+    } else if (s.t === 'draw') {
       s.pts.push(p.x, p.y);
       const c = [...s.pts];
       setPen(c);
@@ -522,7 +586,7 @@ function Board({ board, user, inviteCode }: Props) {
     const h = hit(world(e));
     if (h && h.kind !== 'path') {
       update({ selection: [h.id] });
-      setEditing(h.id);
+      if (h.kind !== 'image') setEditing(h.id);
     }
   };
 
@@ -641,14 +705,32 @@ function Board({ board, user, inviteCode }: Props) {
       <main
         className="canvas"
         ref={ref}
-        style={{ touchAction: 'none', overflow: 'hidden' }}
+        style={{
+          touchAction: 'none',
+          backgroundPosition: `${cam.x}px ${cam.y}px`,
+          backgroundSize: `${22 * cam.s}px ${22 * cam.s}px`,
+        }}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
         onPointerLeave={() => update({ cursor: null })}
         onDoubleClick={edit}
+        onDragOver={media.onDragOver}
+        onDragLeave={media.onDragLeave}
+        onDrop={(event) => void media.onDrop(event)}
       >
-        {isPdfOver && (
+        <input
+          ref={imageInput}
+          type="file"
+          hidden
+          multiple
+          accept={IMAGE_TYPES.join(',')}
+          onChange={(event) => {
+            if (event.currentTarget.files) media.addImages(event.currentTarget.files);
+            event.currentTarget.value = '';
+          }}
+        />
+        {media.isOver && (
           <div
             style={{
               position: 'absolute',
@@ -666,7 +748,7 @@ function Board({ board, user, inviteCode }: Props) {
               pointerEvents: 'none',
             }}
           >
-            Drop a PDF to add it
+            Drop an image or PDF to add it
           </div>
         )}
         <svg
@@ -903,6 +985,9 @@ function Board({ board, user, inviteCode }: Props) {
               boxShadow: '0 8px 20px rgba(0,0,0,.12)',
             }}
           >
+            <button type="button" className="canvas-upload-image" onClick={() => imageInput.current?.click()}>
+              <ImagePlus size={18} aria-hidden="true" /> Upload image
+            </button>
             {Object.values(WIDGETS).map((d) => (
               <button
                 key={d.type}
@@ -974,12 +1059,19 @@ function Board({ board, user, inviteCode }: Props) {
           </div>
         )}
       </main>
+      <div className="canvas-position" title="Canvas coordinates at the top-left of your view">
+        <span>X {Math.round(-cam.x / cam.s)}</span>
+        <span>Y {Math.round(-cam.y / cam.s)}</span>
+      </div>
       <div className="zoom-controls">
-        <button onClick={() => zoomBy(1 / 1.2)}>−</button>
+        <button type="button" onClick={() => zoomBy(1 / 1.2)} aria-label="Zoom out">−</button>
         <span>{Math.round(cam.s * 100)}%</span>
-        <button onClick={() => zoomBy(1.2)}>+</button>
-        <button onClick={fit}>
+        <button type="button" onClick={() => zoomBy(1.2)} aria-label="Zoom in">+</button>
+        <button type="button" onClick={fit} aria-label="Fit all content" title="Fit all content">
           <Icon name="zoom" size={17} />
+        </button>
+        <button type="button" className="canvas-origin" onClick={() => setCam(canvasOrigin)} aria-label="Reset view to origin" title="Reset to origin (0, 0)">
+          <Focus size={16} aria-hidden="true" /> Origin
         </button>
       </div>
       <div className="canvas-actions">

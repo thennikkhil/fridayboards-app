@@ -5,14 +5,14 @@ import { assertBoardMember } from "@/lib/db/access";
 import { connectDb } from "@/lib/db";
 import { FileModel } from "@/lib/models/file";
 import { getUserId, jsonError } from "@/lib/files";
-import { MAX_PDF_BYTES, PDF_CONTENT_TYPE } from "@/lib/pdf-constants";
+import { BOARD_FILE_EXTENSIONS, BOARD_FILE_TYPES, boardFileLimit } from "@/lib/board-file-types";
 import { presignUpload } from "@/lib/r2";
 
 const bodySchema = z.object({
-  boardId: z.string().min(1),
+  boardId: z.string().regex(/^[0-9a-f]{24}$/),
   fileName: z.string().min(1).max(200),
-  sizeBytes: z.number().int().positive().max(MAX_PDF_BYTES),
-  contentType: z.literal(PDF_CONTENT_TYPE),
+  sizeBytes: z.number().int().positive(),
+  contentType: z.enum(BOARD_FILE_TYPES),
 });
 
 export async function POST(request: Request) {
@@ -22,10 +22,11 @@ export async function POST(request: Request) {
 
     const parsed = bodySchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
-      return jsonError(400, "That file can't be uploaded (PDF only, up to 16 MB).");
+      return jsonError(400, "Choose a PDF, JPG, PNG, WebP, or GIF file.");
     }
 
     const { boardId, fileName, sizeBytes, contentType } = parsed.data;
+    if (sizeBytes > boardFileLimit(contentType)) return jsonError(400, "That file exceeds the upload size limit.");
     try {
       await assertBoardMember(userId, boardId);
     } catch {
@@ -33,17 +34,18 @@ export async function POST(request: Request) {
     }
 
     await connectDb();
-    const key = `boards/${boardId}/${randomUUID()}.pdf`;
+    const key = `boards/${boardId}/${randomUUID()}.${BOARD_FILE_EXTENSIONS[contentType]}`;
+    const uploadUrl = await presignUpload(key, contentType);
     const file = await FileModel.create({
       boardId,
       uploaderId: userId,
       key,
       name: fileName,
       sizeBytes,
+      contentType,
       status: "pending",
     });
 
-    const uploadUrl = await presignUpload(key, contentType);
     return Response.json({ fileId: String(file._id), uploadUrl });
   } catch (error) {
     console.error("[files] upload-url failed:", error);

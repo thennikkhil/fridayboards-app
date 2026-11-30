@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { toast } from "sonner";
 
 import { MAX_PDF_BYTES, PDF_CONTENT_TYPE } from "@/lib/pdf-constants";
+import { uploadBoardFile } from "../upload-board-file";
 
 export { MAX_PDF_BYTES };
 
@@ -11,11 +12,6 @@ export type UploadedPdf = { fileId: string; fileName: string };
 
 export function isPdf(file: File) {
   return file.type === PDF_CONTENT_TYPE || file.name.toLowerCase().endsWith(".pdf");
-}
-
-async function readError(response: Response): Promise<string> {
-  const data = await response.json().catch(() => null);
-  return data?.error ?? `Request failed (${response.status}).`;
 }
 
 export function usePdfUpload(boardId: string) {
@@ -35,31 +31,9 @@ export function usePdfUpload(boardId: string) {
       setIsUploading(true);
       const toastId = toast.loading(`Uploading ${file.name}…`);
       try {
-        const init = await fetch("/api/files/upload-url", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            boardId,
-            fileName: file.name,
-            sizeBytes: file.size,
-            contentType: PDF_CONTENT_TYPE,
-          }),
-        });
-        if (!init.ok) throw new Error(await readError(init));
-        const { fileId, uploadUrl } = (await init.json()) as { fileId: string; uploadUrl: string };
-
-        const put = await fetch(uploadUrl, {
-          method: "PUT",
-          headers: { "Content-Type": PDF_CONTENT_TYPE },
-          body: file,
-        });
-        if (!put.ok) throw new Error(`Storage rejected the upload (${put.status}).`);
-
-        const confirmed = await fetch(`/api/files/${fileId}/confirm`, { method: "POST" });
-        if (!confirmed.ok) throw new Error(await readError(confirmed));
-
+        const uploaded = await uploadBoardFile(boardId, file, PDF_CONTENT_TYPE);
         toast.success(`${file.name} added`, { id: toastId });
-        return { fileId, fileName: file.name };
+        return uploaded;
       } catch (error) {
         console.error(error);
         const message =

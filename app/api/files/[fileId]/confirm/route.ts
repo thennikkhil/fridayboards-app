@@ -2,7 +2,8 @@ import { assertBoardMember } from "@/lib/db/access";
 import { connectDb } from "@/lib/db";
 import { FileModel } from "@/lib/models/file";
 import { getUserId, jsonError } from "@/lib/files";
-import { MAX_PDF_BYTES } from "@/lib/pdf-constants";
+import { PDF_CONTENT_TYPE } from "@/lib/pdf-constants";
+import { boardFileLimit, matchesBoardFileHeader, type BoardFileType } from "@/lib/board-file-types";
 import { deleteObject, headObject, readFirstBytes } from "@/lib/r2";
 
 export async function POST(request: Request, { params }: { params: Promise<{ fileId: string }> }) {
@@ -34,10 +35,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ fil
     } catch {
       return jsonError(400, "The upload didn't arrive. Please try again.");
     }
-    if (size > MAX_PDF_BYTES) return reject("That PDF is larger than 16 MB.");
-
-    const header = new TextDecoder().decode(await readFirstBytes(file.key, 5));
-    if (header !== "%PDF-") return reject("That file isn't a valid PDF.");
+    const type: BoardFileType = file.contentType ?? PDF_CONTENT_TYPE;
+    if (!size || size > boardFileLimit(type)) return reject("That file exceeds the upload size limit or is empty.");
+    if (!matchesBoardFileHeader(type, await readFirstBytes(file.key, 12))) {
+      return reject("The file contents don’t match the selected file type.");
+    }
 
     file.status = "ready";
     file.sizeBytes = size;
