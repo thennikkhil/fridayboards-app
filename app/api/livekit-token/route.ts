@@ -78,7 +78,8 @@ export async function POST(request: Request) {
       room: roomName,
       canPublish: true,
       canSubscribe: true,
-      canPublishData: false,
+      canPublishData: true,
+      canUpdateOwnMetadata: true,
     });
 
     return Response.json({ token: await token.toJwt(), serverUrl });
