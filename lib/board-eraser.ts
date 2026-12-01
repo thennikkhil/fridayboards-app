@@ -51,23 +51,32 @@ export function extendErasure(
   const y2 = (exit === 1 ? to.y : from.y + dy * exit) - bounds.y
   const paths = cut?.paths ?? []
   const last = paths.at(-1)
-  const nextPaths = last?.at(-2) === x1 && last.at(-1) === y1
-    ? [...paths.slice(0, -1), [...last, x2, y2]]
-    : [...paths, [x1, y1, x2, y2]]
+  const nextPaths =
+    last?.at(-2) === x1 && last.at(-1) === y1
+      ? [...paths.slice(0, -1), [...last, x2, y2]]
+      : [...paths, [x1, y1, x2, y2]]
   return { width: bounds.w, height: bounds.h, radius, paths: nextPaths }
 }
 
-export function isPointErased(point: EraserPoint, bounds: ResizeBounds, cuts: readonly ErasureCut[]) {
+export function isPointErased(
+  point: EraserPoint,
+  bounds: ResizeBounds,
+  cuts: readonly ErasureCut[],
+) {
   if (bounds.w <= 0 || bounds.h <= 0) return false
   return cuts.some(({ width, height, radius, paths }) => {
-    const x = (point.x - bounds.x) * width / bounds.w
-    const y = (point.y - bounds.y) * height / bounds.h
+    const x = ((point.x - bounds.x) * width) / bounds.w
+    const y = ((point.y - bounds.y) * height) / bounds.h
     for (const path of paths) {
       for (let i = 2; i < path.length; i += 2) {
-        const ax = path[i - 2], ay = path[i - 1]
-        const dx = path[i] - ax, dy = path[i + 1] - ay
+        const ax = path[i - 2],
+          ay = path[i - 1]
+        const dx = path[i] - ax,
+          dy = path[i + 1] - ay
         const lengthSquared = dx * dx + dy * dy
-        const fraction = lengthSquared ? Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / lengthSquared)) : 0
+        const fraction = lengthSquared
+          ? Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / lengthSquared))
+          : 0
         if (Math.hypot(x - ax - fraction * dx, y - ay - fraction * dy) <= radius) return true
       }
     }

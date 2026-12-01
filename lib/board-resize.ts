@@ -11,11 +11,10 @@ export function widgetHeaderHeight(
   const growth = Math.max(w / defaultSize.w, h / defaultSize.h)
   const sizeScale = Math.min(1.65, Math.max(0.85, 1 + (growth - 1) * 0.7))
   // Keep controls usable when zoomed out while reserving room for the title and body.
-  return Math.round(DEFAULT_WIDGET_HEADER_HEIGHT * Math.min(
-    Math.max(sizeScale, 0.85 / zoom),
-    w / 245,
-    h / (2 * DEFAULT_WIDGET_HEADER_HEIGHT),
-  ))
+  return Math.round(
+    DEFAULT_WIDGET_HEADER_HEIGHT *
+      Math.min(Math.max(sizeScale, 0.85 / zoom), w / 245, h / (2 * DEFAULT_WIDGET_HEADER_HEIGHT)),
+  )
 }
 
 export function sameBounds(a: ResizeBounds, b: ResizeBounds) {
@@ -27,7 +26,11 @@ export function resizeBounds(
   handle: ResizeHandle,
   dx: number,
   dy: number,
-  { minSize, aspectRatio, minHeightForWidth }: {
+  {
+    minSize,
+    aspectRatio,
+    minHeightForWidth,
+  }: {
     minSize: { w: number; h: number }
     aspectRatio?: number
     minHeightForWidth?: (width: number) => number
@@ -43,9 +46,12 @@ export function resizeBounds(
   if (aspectRatio) {
     // Project corner drags onto the aspect ratio. Edge drags follow their own axis.
     const slope = 1 / aspectRatio
-    const width = horizontal && vertical
-      ? (requestedWidth + requestedHeight * slope) / (1 + slope * slope)
-      : horizontal ? requestedWidth : requestedHeight * aspectRatio
+    const width =
+      horizontal && vertical
+        ? (requestedWidth + requestedHeight * slope) / (1 + slope * slope)
+        : horizontal
+          ? requestedWidth
+          : requestedHeight * aspectRatio
     w = Math.max(minSize.w, minSize.h * aspectRatio, width)
     h = w / aspectRatio
   } else if (minHeightForWidth) {
@@ -53,7 +59,8 @@ export function resizeBounds(
   }
 
   return {
-    x: start.x + (horizontal < 0 ? start.w - w : !horizontal && aspectRatio ? (start.w - w) / 2 : 0),
+    x:
+      start.x + (horizontal < 0 ? start.w - w : !horizontal && aspectRatio ? (start.w - w) / 2 : 0),
     y: start.y + (vertical < 0 ? start.h - h : !vertical && aspectRatio ? (start.h - h) / 2 : 0),
     w,
     h,

@@ -28,13 +28,20 @@ export async function createWorkspaceFor(userId: string, name: string) {
 export async function getWorkspaces(user: { id: string; name: string }) {
   await connectDb()
   const ms = await Membership.find({ userId: user.id }).lean<MembershipDoc[]>()
-  const spaces = await Workspace.find({ _id: { $in: ms.map((m) => m.workspaceId) }, deletedAt: null })
-    .sort({ createdAt: 1 }).lean<WorkspaceDoc[]>()
+  const spaces = await Workspace.find({
+    _id: { $in: ms.map((m) => m.workspaceId) },
+    deletedAt: null,
+  })
+    .sort({ createdAt: 1 })
+    .lean<WorkspaceDoc[]>()
   if (!spaces.length) {
     spaces.push(await createWorkspaceFor(user.id, `${user.name.split(" ")[0]}'s space`))
   }
   const list = spaces.map((w) => ({
-    id: String(w._id), name: w.name, icon: w.icon ?? "dot", owned: w.ownerId === user.id,
+    id: String(w._id),
+    name: w.name,
+    icon: w.icon ?? "dot",
+    owned: w.ownerId === user.id,
   }))
   const wanted = (await cookies()).get("ws")?.value
   const current = list.find((w) => w.id === wanted) ?? list[0]

@@ -10,7 +10,13 @@ import { getInvitedBoard } from "@/lib/db/board-invite"
 import { WORKSPACE_INVITE_CODE, newWorkspaceInviteCode } from "@/lib/invite-codes"
 import { Board, Favorite, Membership, Workspace } from "@/lib/models"
 import type { BoardDoc, MembershipDoc } from "@/lib/models/types"
-import { createWorkspaceFor, getMemberWorkspace, getWorkspaces, isMember, requireUser } from "@/lib/session"
+import {
+  createWorkspaceFor,
+  getMemberWorkspace,
+  getWorkspaces,
+  isMember,
+  requireUser,
+} from "@/lib/session"
 import { spaceIcons, type SpaceIcon } from "@/lib/space-icons"
 import { recycleBinCutoff } from "@/lib/recycle-bin"
 
@@ -24,23 +30,27 @@ async function boardAccess(boardId: string, deleted = false) {
   }
   await connectDb()
   const board = await Board.findOne({
-    _id: boardId, deletedAt: deleted ? { $gt: recycleBinCutoff() } : null,
+    _id: boardId,
+    deletedAt: deleted ? { $gt: recycleBinCutoff() } : null,
   }).lean<BoardDoc>()
-  const workspace = board && await getBoardWorkspace(user.id, board)
+  const workspace = board && (await getBoardWorkspace(user.id, board))
   if (!board || !workspace) throw new Error("Not allowed")
   return { user, board, workspace }
 }
 
 async function ownedWorkspace(id: string) {
   const user = await requireUser()
-  const workspace = OBJECT_ID.test(id) && await getMemberWorkspace(user.id, id)
-  if (!workspace || workspace.ownerId !== user.id) throw new Error("Only the space owner can change its settings")
+  const workspace = OBJECT_ID.test(id) && (await getMemberWorkspace(user.id, id))
+  if (!workspace || workspace.ownerId !== user.id)
+    throw new Error("Only the space owner can change its settings")
   return { _id: id, ownerId: user.id, deletedAt: null }
 }
 
 export async function updateSpaceSettings(id: string, name: string, icon: SpaceIcon) {
   const filter = await ownedWorkspace(id)
-  await Workspace.updateOne(filter, { $set: { name: title.parse(name), icon: z.enum(spaceIcons).parse(icon) } })
+  await Workspace.updateOne(filter, {
+    $set: { name: title.parse(name), icon: z.enum(spaceIcons).parse(icon) },
+  })
   revalidatePath("/dashboard")
 }
 
@@ -85,11 +95,12 @@ export async function getSpaceInvite() {
   if (!space) throw new Error("You no longer have access to this space")
   if (!WORKSPACE_INVITE_CODE.test(space.inviteCode)) {
     // Older canvas links exposed the space code. Only fresh space codes may be accepted.
-    space = await Workspace.findOneAndUpdate(
-      { _id: current.id, inviteCode: space.inviteCode, deletedAt: null },
-      { $set: { inviteCode: newWorkspaceInviteCode() } },
-      { new: true },
-    ).lean<typeof space>() ?? await getMemberWorkspace(user.id, current.id)
+    space =
+      (await Workspace.findOneAndUpdate(
+        { _id: current.id, inviteCode: space.inviteCode, deletedAt: null },
+        { $set: { inviteCode: newWorkspaceInviteCode() } },
+        { new: true },
+      ).lean<typeof space>()) ?? (await getMemberWorkspace(user.id, current.id))
     if (!space || !WORKSPACE_INVITE_CODE.test(space.inviteCode)) {
       throw new Error("The workspace invite is no longer available")
     }
@@ -129,7 +140,12 @@ export async function updateBoardThumbnail(id: string, formData: FormData | null
     await Board.updateOne(filter, { $unset: { thumbnailData: 1, thumbnailVersion: 1 } })
   } else {
     const file = formData.get("thumbnail")
-    if (!(file instanceof File) || file.type !== "image/webp" || file.size < 20 || file.size > 200 * 1024) {
+    if (
+      !(file instanceof File) ||
+      file.type !== "image/webp" ||
+      file.size < 20 ||
+      file.size > 200 * 1024
+    ) {
       throw new Error("Invalid thumbnail")
     }
     const bytes = Buffer.from(await file.arrayBuffer())
@@ -165,7 +181,9 @@ export async function getBoardInvite(id: string) {
     { timestamps: false },
   )
   if (issued.matchedCount) return `/join/board/${code}`
-  const invite = await Board.findOne(activeBoard).select("inviteCode").lean<{ inviteCode?: string }>()
+  const invite = await Board.findOne(activeBoard)
+    .select("inviteCode")
+    .lean<{ inviteCode?: string }>()
   if (!invite?.inviteCode) throw new Error("The board invite is no longer available")
   return `/join/board/${invite.inviteCode}`
 }
@@ -220,7 +238,11 @@ export async function joinWorkspace(code: string) {
   const ws = await Workspace.findOne({ inviteCode: code, deletedAt: null }).lean<{ _id: unknown }>()
   if (!ws) redirect("/dashboard")
   const workspaceId = String(ws._id)
-  await Membership.updateOne({ workspaceId, userId: user.id }, { $setOnInsert: { role: "member" } }, { upsert: true })
+  await Membership.updateOne(
+    { workspaceId, userId: user.id },
+    { $setOnInsert: { role: "member" } },
+    { upsert: true },
+  )
   ;(await cookies()).set("ws", workspaceId, { path: "/", httpOnly: true, sameSite: "lax" })
   redirect("/dashboard")
 }

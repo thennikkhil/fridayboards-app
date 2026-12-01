@@ -27,8 +27,12 @@ export function timerDurationKey(timer: BoardTimerState) {
 }
 
 export function readBoardTimer(timer: BoardTimerState, now: number) {
-  const elapsedMs = timer.elapsedMs + (timer.startedAt === null ? 0 : Math.max(0, now - timer.startedAt))
-  const remainingMs = timer.mode === "stopwatch" ? null : Math.max(0, timer[timerDurationKey(timer)] * 1000 - elapsedMs)
+  const elapsedMs =
+    timer.elapsedMs + (timer.startedAt === null ? 0 : Math.max(0, now - timer.startedAt))
+  const remainingMs =
+    timer.mode === "stopwatch"
+      ? null
+      : Math.max(0, timer[timerDurationKey(timer)] * 1000 - elapsedMs)
   const finished = remainingMs === 0
   return {
     elapsedMs,
@@ -55,5 +59,7 @@ export function formatTimerClock(seconds: number) {
   const hours = Math.floor(seconds / 3600)
   const mins = Math.floor(seconds / 60) % 60
   const secs = String(seconds % 60).padStart(2, "0")
-  return hours ? `${hours}:${String(mins).padStart(2, "0")}:${secs}` : `${String(mins).padStart(2, "0")}:${secs}`
+  return hours
+    ? `${hours}:${String(mins).padStart(2, "0")}:${secs}`
+    : `${String(mins).padStart(2, "0")}:${secs}`
 }

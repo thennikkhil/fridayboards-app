@@ -4,7 +4,35 @@ import { useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
 
 export type Page = "landing" | "auth" | "dashboard" | "create" | "board"
-export type IconName = "arrow" | "board" | "check" | "chevron" | "circle" | "cursor" | "eraser" | "grid" | "home" | "image" | "layers" | "link" | "menu" | "message" | "music" | "pen" | "play" | "plus" | "search" | "share" | "shapes" | "spark" | "star" | "text" | "timer" | "undo" | "video" | "zoom"
+export type IconName =
+  | "arrow"
+  | "board"
+  | "check"
+  | "chevron"
+  | "circle"
+  | "cursor"
+  | "eraser"
+  | "grid"
+  | "home"
+  | "image"
+  | "layers"
+  | "link"
+  | "menu"
+  | "message"
+  | "music"
+  | "pen"
+  | "play"
+  | "plus"
+  | "search"
+  | "share"
+  | "shapes"
+  | "spark"
+  | "star"
+  | "text"
+  | "timer"
+  | "undo"
+  | "video"
+  | "zoom"
 
 const paths: Record<IconName, React.ReactNode> = {
   arrow: <path d="M5 12h14m-5-5 5 5-5 5" />,
@@ -96,12 +124,8 @@ const paths: Record<IconName, React.ReactNode> = {
       <path d="m14 6 6 10H8l6-10Z" />
     </>
   ),
-  spark: (
-    <path d="m12 2 1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2Z" />
-  ),
-  star: (
-    <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z" />
-  ),
+  spark: <path d="m12 2 1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2Z" />,
+  star: <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z" />,
   text: <path d="M5 5h14M12 5v14M8 19h8" />,
   timer: (
     <>
@@ -159,9 +183,13 @@ export function Logo({ light = false }: { light?: boolean }) {
       aria-label="Go to home"
       aria-busy={openingHome}
     >
-      {openingHome ? <span className="logo-spinner" aria-hidden="true" /> : <span className="logo-mark">
-        <span />
-      </span>}
+      {openingHome ? (
+        <span className="logo-spinner" aria-hidden="true" />
+      ) : (
+        <span className="logo-mark">
+          <span />
+        </span>
+      )}
       <span>museboard</span>
     </button>
   )

@@ -18,12 +18,16 @@ async function sendAuthEmail(to: string, subject: string, text: string) {
   })
   if (!response.ok) {
     const body: { name?: unknown } | null = await response.json().catch(() => null)
-    const errorType = typeof body?.name === "string" && /^[a-z][a-z_]{0,63}$/.test(body.name)
-      ? body.name
-      : "unknown_error"
+    const errorType =
+      typeof body?.name === "string" && /^[a-z][a-z_]{0,63}$/.test(body.name)
+        ? body.name
+        : "unknown_error"
     const requestId = response.headers.get("x-request-id")
-    const requestDetails = requestId && /^[\w-]{1,100}$/.test(requestId) ? `, request ID ${requestId}` : ""
-    throw new Error(`Resend rejected auth email (HTTP ${response.status}, ${errorType}${requestDetails})`)
+    const requestDetails =
+      requestId && /^[\w-]{1,100}$/.test(requestId) ? `, request ID ${requestId}` : ""
+    throw new Error(
+      `Resend rejected auth email (HTTP ${response.status}, ${errorType}${requestDetails})`,
+    )
   }
 }
 
@@ -63,7 +67,12 @@ export const auth = betterAuth({
     },
   },
   socialProviders: process.env.GOOGLE_CLIENT_ID
-    ? { google: { clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET! } }
+    ? {
+        google: {
+          clientId: process.env.GOOGLE_CLIENT_ID,
+          clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+        },
+      }
     : {},
   hooks: {
     after: createAuthMiddleware(async (ctx) => {

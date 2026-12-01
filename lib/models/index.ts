@@ -14,7 +14,11 @@ const workspaceSchema = new Schema(
   opts,
 )
 const membershipSchema = new Schema(
-  { workspaceId: { type: String, required: true }, userId: { type: String, required: true, index: true }, role: { type: String, enum: ["owner", "member"], default: "member" } },
+  {
+    workspaceId: { type: String, required: true },
+    userId: { type: String, required: true, index: true },
+    role: { type: String, enum: ["owner", "member"], default: "member" },
+  },
   opts,
 )
 workspaceSchema.index({ deletedAt: 1 })
@@ -41,17 +45,26 @@ boardSchema.index({ inviteCode: 1 }, { unique: true, sparse: true })
 boardSchema.index({ collaboratorIds: 1, updatedAt: -1 })
 
 // Next.js reloads this module when the schema changes, but Mongoose keeps its compiled models.
-if (models.Board && (!models.Board.schema.path("deletedAt") || !models.Board.schema.path("collaboratorIds"))) {
+if (
+  models.Board &&
+  (!models.Board.schema.path("deletedAt") || !models.Board.schema.path("collaboratorIds"))
+) {
   mongoose.deleteModel("Board")
 }
 
-const favoriteSchema = new Schema({ userId: { type: String, required: true }, boardId: { type: String, required: true } }, opts)
+const favoriteSchema = new Schema(
+  { userId: { type: String, required: true }, boardId: { type: String, required: true } },
+  opts,
+)
 favoriteSchema.index({ userId: 1, boardId: 1 }, { unique: true })
 
-export const Workspace = (models.Workspace as mongoose.Model<any>) || model("Workspace", workspaceSchema)
-export const Membership = (models.Membership as mongoose.Model<any>) || model("Membership", membershipSchema)
+export const Workspace =
+  (models.Workspace as mongoose.Model<any>) || model("Workspace", workspaceSchema)
+export const Membership =
+  (models.Membership as mongoose.Model<any>) || model("Membership", membershipSchema)
 export const Board = (models.Board as mongoose.Model<any>) || model("Board", boardSchema)
-export const Favorite = (models.Favorite as mongoose.Model<any>) || model("Favorite", favoriteSchema)
+export const Favorite =
+  (models.Favorite as mongoose.Model<any>) || model("Favorite", favoriteSchema)
 export { FileModel } from "./file"
 
 const ytCacheSchema = new Schema(

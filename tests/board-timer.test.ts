@@ -1,13 +1,26 @@
 import { describe, expect, it } from "vitest"
-import { DEFAULT_BOARD_TIMER, formatTimerClock, parseTimerDuration, readBoardTimer, toggleBoardTimer } from "../lib/board-timer"
+import {
+  DEFAULT_BOARD_TIMER,
+  formatTimerClock,
+  parseTimerDuration,
+  readBoardTimer,
+  toggleBoardTimer,
+} from "../lib/board-timer"
 
 describe("board timer", () => {
   it("uses the saved countdown deadline and can restart after expiry", () => {
     const started = toggleBoardTimer({ ...DEFAULT_BOARD_TIMER, countdownSeconds: 10 }, 1_000)
 
     expect(readBoardTimer(started, 10_999)).toMatchObject({ seconds: 1, running: true })
-    expect(readBoardTimer(started, 90_000)).toMatchObject({ seconds: 0, running: false, finished: true })
-    expect(readBoardTimer(toggleBoardTimer(started, 90_000), 90_000)).toMatchObject({ seconds: 10, running: true })
+    expect(readBoardTimer(started, 90_000)).toMatchObject({
+      seconds: 0,
+      running: false,
+      finished: true,
+    })
+    expect(readBoardTimer(toggleBoardTimer(started, 90_000), 90_000)).toMatchObject({
+      seconds: 10,
+      running: true,
+    })
   })
 
   it("preserves partial seconds across a stopwatch pause and resume", () => {
@@ -15,8 +28,16 @@ describe("board timer", () => {
     const paused = toggleBoardTimer(started, 2_500)
     const resumed = toggleBoardTimer(paused, 10_000)
 
-    expect(readBoardTimer(paused, 10_000)).toMatchObject({ seconds: 1, elapsedMs: 1_500, running: false })
-    expect(readBoardTimer(resumed, 10_500)).toMatchObject({ seconds: 2, running: true, finished: false })
+    expect(readBoardTimer(paused, 10_000)).toMatchObject({
+      seconds: 1,
+      elapsedMs: 1_500,
+      running: false,
+    })
+    expect(readBoardTimer(resumed, 10_500)).toMatchObject({
+      seconds: 2,
+      running: true,
+      finished: false,
+    })
     expect(formatTimerClock(3_665)).toBe("1:01:05")
   })
 

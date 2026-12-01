@@ -26,7 +26,11 @@ vi.mock("next/headers", () => ({
 }))
 vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: mocks.getSession } } }))
 vi.mock("@/lib/liveblocks", () => ({ liveblocks: { prepareSession: mocks.prepareSession } }))
-vi.mock("next/navigation", () => ({ redirect: (path: string) => { throw new Error(path) } }))
+vi.mock("next/navigation", () => ({
+  redirect: (path: string) => {
+    throw new Error(path)
+  },
+}))
 vi.mock("@/lib/models", () => {
   const query = (find: typeof mocks.findBoard, filter: unknown) => {
     const lean = () => find(filter)
@@ -107,7 +111,8 @@ describe("board invitations", () => {
     await expect(joinWorkspace(`space_${code}`)).rejects.toThrow("/dashboard")
     expect(mocks.writeMembership).toHaveBeenCalledExactlyOnceWith(
       { workspaceId: board.workspaceId, userId: "guest" },
-      { $setOnInsert: { role: "member" } }, { upsert: true },
+      { $setOnInsert: { role: "member" } },
+      { upsert: true },
     )
     expect(mocks.updateBoard).not.toHaveBeenCalled()
   })
@@ -120,7 +125,8 @@ describe("board invitations", () => {
     expect(link).toMatch(/^\/join\/board\/[A-Za-z0-9_-]{21}$/)
     expect(mocks.updateBoard).toHaveBeenCalledExactlyOnceWith(
       { _id: board._id, deletedAt: null, inviteCode: null },
-      { $set: { inviteCode: link.slice("/join/board/".length) } }, { timestamps: false },
+      { $set: { inviteCode: link.slice("/join/board/".length) } },
+      { timestamps: false },
     )
 
     mocks.updateBoard.mockResolvedValue({ matchedCount: 0 })
@@ -143,7 +149,11 @@ describe("board invitations", () => {
     mocks.getSession.mockResolvedValue({ user: { id: "guest", name: "Guest" } })
     mocks.findBoard.mockImplementation(async (filter) => {
       if (filter.inviteCode === code) return board
-      return { ...board, _id: filter._id, collaboratorIds: allowed.has(filter._id) ? ["guest"] : [] }
+      return {
+        ...board,
+        _id: filter._id,
+        collaboratorIds: allowed.has(filter._id) ? ["guest"] : [],
+      }
     })
     mocks.updateBoard.mockImplementation(async ({ _id }) => {
       allowed.add(_id)
@@ -154,14 +164,17 @@ describe("board invitations", () => {
     const allow = vi.fn()
     const permissions = ["room:write"]
     mocks.prepareSession.mockReturnValue({
-      allow, FULL_ACCESS: permissions,
+      allow,
+      FULL_ACCESS: permissions,
       authorize: async () => ({ status: 200, body: "signed" }),
     })
-    const requestRoom = (room: string) => authorizeCanvas(
-      new Request("http://localhost/api/liveblocks-auth", {
-        method: "POST", body: JSON.stringify({ room }),
-      }) as NextRequest,
-    )
+    const requestRoom = (room: string) =>
+      authorizeCanvas(
+        new Request("http://localhost/api/liveblocks-auth", {
+          method: "POST",
+          body: JSON.stringify({ room }),
+        }) as NextRequest,
+      )
 
     expect((await requestRoom(board._id)).status).toBe(403)
     await expect(acceptBoardInvite(code)).rejects.toThrow(`/board/${board._id}`)

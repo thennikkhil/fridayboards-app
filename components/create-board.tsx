@@ -35,9 +35,18 @@ function ErrorBanner({ message, onDismiss }: { message: string; onDismiss: () =>
       {message}
       <button
         onClick={onDismiss}
-        style={{ marginLeft: "auto", background: "none", border: "none", cursor: "pointer", color: "#b91c1c", fontSize: 16 }}
+        style={{
+          marginLeft: "auto",
+          background: "none",
+          border: "none",
+          cursor: "pointer",
+          color: "#b91c1c",
+          fontSize: 16,
+        }}
         aria-label="Dismiss"
-      >×</button>
+      >
+        ×
+      </button>
     </div>
   )
 }
@@ -79,17 +88,36 @@ function SpaceInvite() {
   return (
     <div className="create-invite">
       <h3>Workspace access</h3>
-      <button type="button" className="select-like" aria-expanded={!!invite} aria-controls="create-invite-link"
-        onClick={toggleInvite} disabled={pending}>
-        <span><Icon name="link" size={18} /> {pending ? "Loading invite…" : "Invite people to this space"}</span>
+      <button
+        type="button"
+        className="select-like"
+        aria-expanded={!!invite}
+        aria-controls="create-invite-link"
+        onClick={toggleInvite}
+        disabled={pending}
+      >
+        <span>
+          <Icon name="link" size={18} />{" "}
+          {pending ? "Loading invite…" : "Invite people to this space"}
+        </span>
       </button>
       <div id="create-invite-link" hidden={!invite}>
         {invite && (
           <>
-            <p>Anyone who joins with this link can view and edit boards in <strong>{invite.name}</strong>.</p>
-            <input ref={linkInput} aria-label="Workspace invite link" value={invite.url} readOnly
-              onFocus={(event) => event.currentTarget.select()} />
-            <button type="button" className="create-invite-copy" onClick={copyInvite}>Copy invite link</button>
+            <p>
+              Anyone who joins with this link can view and edit boards in{" "}
+              <strong>{invite.name}</strong>.
+            </p>
+            <input
+              ref={linkInput}
+              aria-label="Workspace invite link"
+              value={invite.url}
+              readOnly
+              onFocus={(event) => event.currentTarget.select()}
+            />
+            <button type="button" className="create-invite-copy" onClick={copyInvite}>
+              Copy invite link
+            </button>
           </>
         )}
       </div>
@@ -101,7 +129,9 @@ function SpaceInvite() {
 export function CreateBoard({ initialTemplate }: { initialTemplate?: string }) {
   const router = useRouter()
   const [busy, start] = useTransition()
-  const [selected, setSelected] = useState(() => templates.find(([title]) => title === initialTemplate)?.[0] ?? templates[0][0])
+  const [selected, setSelected] = useState(
+    () => templates.find(([title]) => title === initialTemplate)?.[0] ?? templates[0][0],
+  )
   const [name, setName] = useState("")
   const [error, setError] = useState("")
   const [openingDashboard, setOpeningDashboard] = useState(false)
@@ -135,7 +165,13 @@ export function CreateBoard({ initialTemplate }: { initialTemplate?: string }) {
           }}
           disabled={openingDashboard}
         >
-          {openingDashboard ? "Opening dashboard…" : <>Close <span>×</span></>}
+          {openingDashboard ? (
+            "Opening dashboard…"
+          ) : (
+            <>
+              Close <span>×</span>
+            </>
+          )}
         </button>
       </header>
       <main>
@@ -162,14 +198,49 @@ export function CreateBoard({ initialTemplate }: { initialTemplate?: string }) {
                 >
                   <div className={`creation-preview ${kind}`}>
                     {kind === "blank" && <span className="blank-face">·ᴗ·</span>}
-                    {kind === "brain" && <><span>IDEA</span><i>WHY?</i><b>→</b></>}
-                    {kind === "study" && (<><i /><i /><b>A+</b></>)}
-                    {kind === "project" && (<><span /><span /><span /></>)}
-                    {kind === "mood" && (<><i /><i /><i /></>)}
-                    {kind === "mind" && (<><b /><span /><span /><span /></>)}
+                    {kind === "brain" && (
+                      <>
+                        <span>IDEA</span>
+                        <i>WHY?</i>
+                        <b>→</b>
+                      </>
+                    )}
+                    {kind === "study" && (
+                      <>
+                        <i />
+                        <i />
+                        <b>A+</b>
+                      </>
+                    )}
+                    {kind === "project" && (
+                      <>
+                        <span />
+                        <span />
+                        <span />
+                      </>
+                    )}
+                    {kind === "mood" && (
+                      <>
+                        <i />
+                        <i />
+                        <i />
+                      </>
+                    )}
+                    {kind === "mind" && (
+                      <>
+                        <b />
+                        <span />
+                        <span />
+                        <span />
+                      </>
+                    )}
                     {kind === "retro" && (
                       <>
-                        <div className="cassette">MIX<br />01</div>
+                        <div className="cassette">
+                          MIX
+                          <br />
+                          01
+                        </div>
                         <div className="retro-lines">▂▅▇▃▆</div>
                       </>
                     )}
@@ -210,10 +281,23 @@ export function CreateBoard({ initialTemplate }: { initialTemplate?: string }) {
               {busy ? (
                 <>
                   Creating your canvas…
-                  <span style={{ display: "inline-block", width: 14, height: 14, border: "2px solid currentColor", borderTopColor: "transparent", borderRadius: "50%", animation: "spin .7s linear infinite", marginLeft: 8 }} />
+                  <span
+                    style={{
+                      display: "inline-block",
+                      width: 14,
+                      height: 14,
+                      border: "2px solid currentColor",
+                      borderTopColor: "transparent",
+                      borderRadius: "50%",
+                      animation: "spin .7s linear infinite",
+                      marginLeft: 8,
+                    }}
+                  />
                 </>
               ) : (
-                <>Open the canvas <Icon name="arrow" /></>
+                <>
+                  Open the canvas <Icon name="arrow" />
+                </>
               )}
             </button>
           </aside>

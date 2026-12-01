@@ -1,1 +1,1 @@
-export default { serverExternalPackages: ["mongoose", "mongodb"] };
+export default { serverExternalPackages: ["mongoose", "mongodb"] }

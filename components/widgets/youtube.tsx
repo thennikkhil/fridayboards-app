@@ -12,7 +12,8 @@ type SearchState =
   | { kind: "error"; message: string }
   | { kind: "results"; query: string; videos: Result[] }
 
-const linkInput = /^(?:https?:\/\/|(?:www\.|m\.|music\.)?youtube\.com\/|(?:www\.)?youtube-nocookie\.com\/|youtu\.be\/)/i
+const linkInput =
+  /^(?:https?:\/\/|(?:www\.|m\.|music\.)?youtube\.com\/|(?:www\.)?youtube-nocookie\.com\/|youtu\.be\/)/i
 const videoIdPattern = /^[\w-]{11}$/
 
 export function parseYouTubeLink(text: string) {
@@ -22,10 +23,15 @@ export function parseYouTubeLink(text: string) {
     const url = new URL(/^https?:\/\//i.test(input) ? input : `https://${input}`)
     const host = url.hostname.replace(/^(?:www\.|m\.|music\.)/, "")
     const [path, pathId] = url.pathname.split("/").filter(Boolean)
-    const id = host === "youtu.be" ? path
-      : host === "youtube.com" && path === "watch" ? url.searchParams.get("v")
-      : (host === "youtube.com" || host === "youtube-nocookie.com") && /^(embed|shorts|live)$/.test(path) ? pathId
-      : null
+    const id =
+      host === "youtu.be"
+        ? path
+        : host === "youtube.com" && path === "watch"
+          ? url.searchParams.get("v")
+          : (host === "youtube.com" || host === "youtube-nocookie.com") &&
+              /^(embed|shorts|live)$/.test(path)
+            ? pathId
+            : null
     return id && videoIdPattern.test(id) ? id : null
   } catch {
     return null
@@ -49,8 +55,13 @@ export function YouTube({ data, updateData }: WidgetProps) {
   function choose(id: string, title = "", channel = "") {
     if (id !== playback.videoId) {
       updateData({
-        videoId: id, videoTitle: title, videoChannel: channel,
-        isPlaying: false, positionSec: 0, updatedAt: Date.now(), by: clientId,
+        videoId: id,
+        videoTitle: title,
+        videoChannel: channel,
+        isPlaying: false,
+        positionSec: 0,
+        updatedAt: Date.now(),
+        by: clientId,
       })
     }
     setChanging(false)
@@ -62,7 +73,11 @@ export function YouTube({ data, updateData }: WidgetProps) {
     if (isLink) {
       const id = parseYouTubeLink(text)
       if (id) choose(id)
-      else setSearch({ kind: "error", message: "Enter a link to a YouTube video, Short, or livestream." })
+      else
+        setSearch({
+          kind: "error",
+          message: "Enter a link to a YouTube video, Short, or livestream.",
+        })
       return
     }
 
@@ -70,13 +85,22 @@ export function YouTube({ data, updateData }: WidgetProps) {
     request.current = controller
     setSearch({ kind: "loading" })
     try {
-      const response = await fetch(`/api/youtube/search?q=${encodeURIComponent(text)}`, { signal: controller.signal })
-      const body = await response.json().catch(() => null) as { error?: string; results?: Result[] } | null
+      const response = await fetch(`/api/youtube/search?q=${encodeURIComponent(text)}`, {
+        signal: controller.signal,
+      })
+      const body = (await response.json().catch(() => null)) as {
+        error?: string
+        results?: Result[]
+      } | null
       if (!response.ok || !body) throw new Error(body?.error ?? "Couldn’t search YouTube.")
-      if (!controller.signal.aborted) setSearch({ kind: "results", query: text, videos: body.results ?? [] })
+      if (!controller.signal.aborted)
+        setSearch({ kind: "results", query: text, videos: body.results ?? [] })
     } catch (error) {
       if (!controller.signal.aborted) {
-        setSearch({ kind: "error", message: error instanceof Error ? error.message : "Couldn’t search YouTube." })
+        setSearch({
+          kind: "error",
+          message: error instanceof Error ? error.message : "Couldn’t search YouTube.",
+        })
       }
     } finally {
       if (request.current === controller) request.current = null
@@ -94,53 +118,104 @@ export function YouTube({ data, updateData }: WidgetProps) {
   return (
     <div className="board-youtube">
       {playback.videoId && (
-        <YouTubePlayer key={playback.videoId} playback={playback} clientId={clientId} updateData={updateData}
-          hidden={picking} onChangeVideo={() => setChanging(true)} />
+        <YouTubePlayer
+          key={playback.videoId}
+          playback={playback}
+          clientId={clientId}
+          updateData={updateData}
+          hidden={picking}
+          onChangeVideo={() => setChanging(true)}
+        />
       )}
       {picking && (
-        <section className="board-youtube-picker" data-state={search.kind} aria-label="Choose a YouTube video">
+        <section
+          className="board-youtube-picker"
+          data-state={search.kind}
+          aria-label="Choose a YouTube video"
+        >
           {playback.videoId && (
             <button type="button" className="board-youtube-back" onClick={() => setChanging(false)}>
               <ArrowLeft size={14} aria-hidden="true" /> Back to video
             </button>
           )}
           <div className="board-youtube-picker-heading">
-            <span className="board-youtube-icon"><Play size={19} fill="currentColor" aria-hidden="true" /></span>
+            <span className="board-youtube-icon">
+              <Play size={19} fill="currentColor" aria-hidden="true" />
+            </span>
             <h3>{playback.videoId ? "Choose a new video" : "Add a YouTube video"}</h3>
           </div>
-          <form className="board-youtube-form" onSubmit={submit} role="search" aria-label="Search for YouTube videos">
+          <form
+            className="board-youtube-form"
+            onSubmit={submit}
+            role="search"
+            aria-label="Search for YouTube videos"
+          >
             <div className="board-youtube-input">
-              {isLink ? <Link2 size={16} aria-hidden="true" /> : <Search size={16} aria-hidden="true" />}
-              <input ref={input} type="text" autoFocus={changing} value={query}
+              {isLink ? (
+                <Link2 size={16} aria-hidden="true" />
+              ) : (
+                <Search size={16} aria-hidden="true" />
+              )}
+              <input
+                ref={input}
+                type="text"
+                autoFocus={changing}
+                value={query}
                 onChange={(event) => setQuery(event.currentTarget.value)}
                 aria-label="Search or paste a YouTube link"
-                placeholder="Search or paste a video link" spellCheck={false} />
+                placeholder="Search or paste a video link"
+                spellCheck={false}
+              />
               {query && (
-                <button type="button" className="board-youtube-clear" aria-label="Clear search" onClick={clearSearch}>
+                <button
+                  type="button"
+                  className="board-youtube-clear"
+                  aria-label="Clear search"
+                  onClick={clearSearch}
+                >
                   <X size={14} aria-hidden="true" />
                 </button>
               )}
             </div>
-            <button type="submit" className="board-youtube-submit" disabled={!text || search.kind === "loading"}>
+            <button
+              type="submit"
+              className="board-youtube-submit"
+              disabled={!text || search.kind === "loading"}
+            >
               {isLink ? "Add video" : "Search"}
             </button>
           </form>
           {search.kind === "loading" && (
             <p className="board-youtube-status" role="status">
-              <LoaderCircle className="board-youtube-spinner" size={15} aria-hidden="true" /> Searching YouTube…
+              <LoaderCircle className="board-youtube-spinner" size={15} aria-hidden="true" />{" "}
+              Searching YouTube…
             </p>
           )}
-          {search.kind === "error" && <p className="board-youtube-status" role="alert">{search.message}</p>}
-          {search.kind === "results" && (
-            search.videos.length > 0 ? (
+          {search.kind === "error" && (
+            <p className="board-youtube-status" role="alert">
+              {search.message}
+            </p>
+          )}
+          {search.kind === "results" &&
+            (search.videos.length > 0 ? (
               <div className="board-youtube-results">
-                <p role="status">Results for <strong>{search.query}</strong></p>
+                <p role="status">
+                  Results for <strong>{search.query}</strong>
+                </p>
                 <ul aria-label="Search results">
                   {search.videos.map(({ id, title, thumb, channel }) => (
                     <li key={id}>
-                      <button type="button" className="board-youtube-result" onClick={() => choose(id, title, channel)}>
+                      <button
+                        type="button"
+                        className="board-youtube-result"
+                        onClick={() => choose(id, title, channel)}
+                      >
                         <span className="board-youtube-thumb">
-                          {thumb ? <img src={thumb} alt="" width={96} height={54} loading="lazy" /> : <Play size={18} aria-hidden="true" />}
+                          {thumb ? (
+                            <img src={thumb} alt="" width={96} height={54} loading="lazy" />
+                          ) : (
+                            <Play size={18} aria-hidden="true" />
+                          )}
                         </span>
                         <span className="board-youtube-result-text">
                           <strong>{title}</strong>
@@ -152,8 +227,11 @@ export function YouTube({ data, updateData }: WidgetProps) {
                   ))}
                 </ul>
               </div>
-            ) : <p className="board-youtube-status" role="status">No videos found for “{search.query}”.</p>
-          )}
+            ) : (
+              <p className="board-youtube-status" role="status">
+                No videos found for “{search.query}”.
+              </p>
+            ))}
         </section>
       )}
     </div>

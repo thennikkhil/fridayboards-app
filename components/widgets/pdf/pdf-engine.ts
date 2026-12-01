@@ -7,6 +7,8 @@ import { localEngine } from "@embedpdf/engine"
 export const pdfEngine = localEngine()
 
 export function PdfEngineWarmup() {
-  useEffect(() => { pdfEngine.warmup() }, [])
+  useEffect(() => {
+    pdfEngine.warmup()
+  }, [])
   return null
 }

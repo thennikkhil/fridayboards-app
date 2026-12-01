@@ -71,11 +71,25 @@ export function PasswordReset({ token, invalid }: { token?: string; invalid: boo
               <>
                 <label>
                   New password
-                  <input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required />
+                  <input
+                    name="password"
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    maxLength={128}
+                    required
+                  />
                 </label>
                 <label>
                   Confirm new password
-                  <input name="confirmation" type="password" autoComplete="new-password" minLength={8} maxLength={128} required />
+                  <input
+                    name="confirmation"
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    maxLength={128}
+                    required
+                  />
                 </label>
               </>
             ) : (
@@ -92,7 +106,9 @@ export function PasswordReset({ token, invalid }: { token?: string; invalid: boo
         </>
       )}
       <p className="switch-auth mt-4">
-        <Link className="underline" href="/auth">Back to sign in</Link>
+        <Link className="underline" href="/auth">
+          Back to sign in
+        </Link>
       </p>
     </section>
   )

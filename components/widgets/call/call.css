@@ -151,12 +151,12 @@
 
 .board-call [data-camera-look="warm"] video,
 .board-call [data-look-sample="warm"] {
-  filter: sepia(.26) saturate(1.25) brightness(1.06);
+  filter: sepia(0.26) saturate(1.25) brightness(1.06);
 }
 
 .board-call [data-camera-look="cool"] video,
 .board-call [data-look-sample="cool"] {
-  filter: sepia(.16) hue-rotate(168deg) saturate(.82);
+  filter: sepia(0.16) hue-rotate(168deg) saturate(0.82);
 }
 
 .board-call [data-camera-look="mono"] video,
@@ -166,7 +166,7 @@
 
 .board-call [data-camera-look="soft"] video,
 .board-call [data-look-sample="soft"] {
-  filter: brightness(1.1) contrast(.86) saturate(.77);
+  filter: brightness(1.1) contrast(0.86) saturate(0.77);
 }
 
 .board-call-controls {
@@ -219,7 +219,10 @@
   line-height: 1.1;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    border-color 150ms ease;
 }
 
 .board-call-button svg {
@@ -257,7 +260,7 @@
 
 .board-call .board-call-button:disabled,
 .board-call-choices button:disabled {
-  opacity: .48;
+  opacity: 0.48;
   cursor: default;
 }
 
@@ -310,7 +313,9 @@
   border-radius: 7px;
   color: var(--call-muted);
   cursor: pointer;
-  transition: background-color 150ms ease, color 150ms ease;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
 }
 
 .board-call-choices button:hover,
@@ -390,14 +395,30 @@
 }
 
 @keyframes board-call-panel-in {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes board-call-reaction-in {
-  0% { opacity: 0; transform: translateY(7px) scale(.78); }
-  12%, 84% { opacity: 1; transform: translateY(0) scale(1); }
-  100% { opacity: 0; transform: translateY(-7px) scale(.95); }
+  0% {
+    opacity: 0;
+    transform: translateY(7px) scale(0.78);
+  }
+  12%,
+  84% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-7px) scale(0.95);
+  }
 }
 
 @container board-call (max-width: 400px) {

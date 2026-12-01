@@ -1,9 +1,9 @@
-import dynamic from 'next/dynamic'
-import type { ComponentType } from 'react'
-import { FileText, Hash, NotebookPen, Play, Timer, Video, type LucideIcon } from 'lucide-react'
-import { DEFAULT_BOARD_TIMER } from '@/lib/board-timer'
-import { BoardTimer } from './board-timer'
-import { Counter } from './counter'
+import dynamic from "next/dynamic"
+import type { ComponentType } from "react"
+import { FileText, Hash, NotebookPen, Play, Timer, Video, type LucideIcon } from "lucide-react"
+import { DEFAULT_BOARD_TIMER } from "@/lib/board-timer"
+import { BoardTimer } from "./board-timer"
+import { Counter } from "./counter"
 import { YouTube } from "./youtube"
 
 const CallWidgetComponent = dynamic(
@@ -18,14 +18,25 @@ const CallWidgetComponent = dynamic(
   },
 ) as ComponentType<WidgetProps>
 
-const PdfWidgetComponent = dynamic(
-  () => import('./pdf').then((mod) => mod.pdfWidget.Component),
-  { ssr: false, loading: () => <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center' }}>Loading PDF…</div> },
-) as ComponentType<WidgetProps>
+const PdfWidgetComponent = dynamic(() => import("./pdf").then((mod) => mod.pdfWidget.Component), {
+  ssr: false,
+  loading: () => (
+    <div style={{ width: "100%", height: "100%", display: "grid", placeItems: "center" }}>
+      Loading PDF…
+    </div>
+  ),
+}) as ComponentType<WidgetProps>
 
 const NotesWidgetComponent = dynamic(
-  () => import('./notes/NotesWidget').then((mod) => mod.NotesWidget),
-  { ssr: false, loading: () => <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center' }}>Loading notes…</div> },
+  () => import("./notes/NotesWidget").then((mod) => mod.NotesWidget),
+  {
+    ssr: false,
+    loading: () => (
+      <div style={{ width: "100%", height: "100%", display: "grid", placeItems: "center" }}>
+        Loading notes…
+      </div>
+    ),
+  },
 ) as ComponentType<WidgetProps>
 
 export type WidgetData = Record<string, any>
@@ -49,17 +60,24 @@ export type WidgetDef = {
 }
 // what the board hands to the shell: one widget's snapshot from Liveblocks storage
 export type WSnap = {
-  id: string; widgetType: string
-  x: number; y: number; w: number; h: number
-  title: string; isCollapsed: boolean; isLocked: boolean
-  createdBy: string; z: number
+  id: string
+  widgetType: string
+  x: number
+  y: number
+  w: number
+  h: number
+  title: string
+  isCollapsed: boolean
+  isLocked: boolean
+  createdBy: string
+  z: number
   data: WidgetData
 }
 
 export const WIDGETS: Record<string, WidgetDef> = {
   timer: {
-    type: 'timer',
-    name: 'Timer',
+    type: "timer",
+    name: "Timer",
     icon: Timer,
     defaultSize: { w: 340, h: 300 },
     minSize: { w: 270, h: 240 },
@@ -67,12 +85,12 @@ export const WIDGETS: Record<string, WidgetDef> = {
     Component: BoardTimer,
   },
   counter: {
-    type: 'counter',
-    name: 'Sticky counter',
+    type: "counter",
+    name: "Sticky counter",
     icon: Hash,
     defaultSize: { w: 260, h: 220 },
     minSize: { w: 200, h: 160 },
-    initialData: () => ({ count: 0, label: '' }),
+    initialData: () => ({ count: 0, label: "" }),
     Component: Counter,
   },
   youtube: {
@@ -85,8 +103,8 @@ export const WIDGETS: Record<string, WidgetDef> = {
     Component: YouTube,
   },
   pdf: {
-    type: 'pdf',
-    name: 'PDF',
+    type: "pdf",
+    name: "PDF",
     icon: FileText,
     defaultSize: { w: 640, h: 820 },
     minSize: { w: 360, h: 320 },
@@ -103,8 +121,8 @@ export const WIDGETS: Record<string, WidgetDef> = {
     Component: CallWidgetComponent,
   },
   notes: {
-    type: 'notes',
-    name: 'Notes',
+    type: "notes",
+    name: "Notes",
     icon: NotebookPen,
     defaultSize: { w: 420, h: 520 },
     minSize: { w: 280, h: 240 },

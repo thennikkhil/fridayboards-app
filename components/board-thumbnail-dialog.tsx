@@ -21,12 +21,20 @@ function drawThumbnail(canvas: HTMLCanvasElement, image: ImageBitmap, position: 
   if (!context) throw new Error("Image processing is unavailable")
   const size = imageSize(image)
   context.clearRect(0, 0, width, height)
-  context.drawImage(image, (width - size.width) * position.x, (height - size.height) * position.y, size.width, size.height)
+  context.drawImage(
+    image,
+    (width - size.width) * position.x,
+    (height - size.height) * position.y,
+    size.width,
+    size.height,
+  )
 }
 
 async function encodeThumbnail(canvas: HTMLCanvasElement) {
   for (const quality of [0.85, 0.7, 0.5]) {
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", quality))
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/webp", quality),
+    )
     if (blob?.type !== "image/webp") break
     if (blob.size <= uploadLimit) {
       const form = new FormData()
@@ -37,7 +45,11 @@ async function encodeThumbnail(canvas: HTMLCanvasElement) {
   throw new Error("Could not encode thumbnail")
 }
 
-export function BoardThumbnailDialog({ boardId, onClose, onSaved }: {
+export function BoardThumbnailDialog({
+  boardId,
+  onClose,
+  onSaved,
+}: {
   boardId: string
   onClose: () => void
   onSaved: () => void
@@ -110,8 +122,14 @@ export function BoardThumbnailDialog({ boardId, onClose, onSaved }: {
     if (!image || reading || savingRef.current) return
     const size = imageSize(image)
     setPosition((current) => ({
-      x: size.width > width ? Math.min(1, Math.max(0, current.x - dx / (size.width - width))) : current.x,
-      y: size.height > height ? Math.min(1, Math.max(0, current.y - dy / (size.height - height))) : current.y,
+      x:
+        size.width > width
+          ? Math.min(1, Math.max(0, current.x - dx / (size.width - width)))
+          : current.x,
+      y:
+        size.height > height
+          ? Math.min(1, Math.max(0, current.y - dy / (size.height - height)))
+          : current.y,
     }))
   }
 
@@ -140,14 +158,23 @@ export function BoardThumbnailDialog({ boardId, onClose, onSaved }: {
       className="profile-dialog thumbnail-dialog"
       aria-labelledby={titleId}
       onClose={onClose}
-      onCancel={(event) => { if (savingRef.current) event.preventDefault() }}
-      onClick={(event) => { if (!savingRef.current && event.target === event.currentTarget) event.currentTarget.close() }}
+      onCancel={(event) => {
+        if (savingRef.current) event.preventDefault()
+      }}
+      onClick={(event) => {
+        if (!savingRef.current && event.target === event.currentTarget) event.currentTarget.close()
+      }}
     >
       <div className="thumbnail-dialog-content">
         <header>
           <h2 id={titleId}>Upload thumbnail</h2>
-          <button className="thumbnail-close" type="button" aria-label="Close thumbnail upload"
-            disabled={saving} onClick={() => dialogRef.current?.close()}>
+          <button
+            className="thumbnail-close"
+            type="button"
+            aria-label="Close thumbnail upload"
+            disabled={saving}
+            onClick={() => dialogRef.current?.close()}
+          >
             <X size={17} aria-hidden="true" />
           </button>
         </header>
@@ -183,7 +210,12 @@ export function BoardThumbnailDialog({ boardId, onClose, onSaved }: {
               tabIndex={0}
               aria-label="Thumbnail preview. Drag or use the arrow keys to position the image."
               onKeyDown={(event) => {
-                const movement = { ArrowLeft: [-16, 0], ArrowRight: [16, 0], ArrowUp: [0, -16], ArrowDown: [0, 16] }[event.key]
+                const movement = {
+                  ArrowLeft: [-16, 0],
+                  ArrowRight: [16, 0],
+                  ArrowUp: [0, -16],
+                  ArrowDown: [0, 16],
+                }[event.key]
                 if (!movement) return
                 event.preventDefault()
                 moveImage(movement[0], movement[1])
@@ -197,14 +229,25 @@ export function BoardThumbnailDialog({ boardId, onClose, onSaved }: {
                 const previous = pointer.current
                 if (previous?.id !== event.pointerId) return
                 const rect = event.currentTarget.getBoundingClientRect()
-                moveImage((event.clientX - previous.x) * width / rect.width, (event.clientY - previous.y) * height / rect.height)
+                moveImage(
+                  ((event.clientX - previous.x) * width) / rect.width,
+                  ((event.clientY - previous.y) * height) / rect.height,
+                )
                 pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY }
               }}
-              onLostPointerCapture={() => { pointer.current = null }}
+              onLostPointerCapture={() => {
+                pointer.current = null
+              }}
             />
           ) : (
             <>
-              <button className="ink-btn small" type="button" autoFocus disabled={reading} onClick={() => inputRef.current?.click()}>
+              <button
+                className="ink-btn small"
+                type="button"
+                autoFocus
+                disabled={reading}
+                onClick={() => inputRef.current?.click()}
+              >
                 <Upload size={15} aria-hidden="true" /> Choose image
               </button>
               <p>or drop an image here</p>
@@ -214,19 +257,42 @@ export function BoardThumbnailDialog({ boardId, onClose, onSaved }: {
 
         {image && (
           <div className="thumbnail-tools">
-            <button className="thumbnail-secondary" type="button" disabled={reading || saving} onClick={() => setPosition(center)}>
+            <button
+              className="thumbnail-secondary"
+              type="button"
+              disabled={reading || saving}
+              onClick={() => setPosition(center)}
+            >
               Center image
             </button>
-            <button className="thumbnail-secondary" type="button" disabled={reading || saving} onClick={() => inputRef.current?.click()}>
+            <button
+              className="thumbnail-secondary"
+              type="button"
+              disabled={reading || saving}
+              onClick={() => inputRef.current?.click()}
+            >
               Replace image
             </button>
           </div>
         )}
-        {reading && <p className="thumbnail-formats" role="status">Preparing preview…</p>}
-        {error && <p className="thumbnail-error" role="alert">{error}</p>}
+        {reading && (
+          <p className="thumbnail-formats" role="status">
+            Preparing preview…
+          </p>
+        )}
+        {error && (
+          <p className="thumbnail-error" role="alert">
+            {error}
+          </p>
+        )}
         {image && (
           <footer>
-            <button className="ink-btn small" type="button" disabled={reading || saving} onClick={() => void save()}>
+            <button
+              className="ink-btn small"
+              type="button"
+              disabled={reading || saving}
+              onClick={() => void save()}
+            >
               {saving ? "Saving…" : "Save thumbnail"}
             </button>
           </footer>

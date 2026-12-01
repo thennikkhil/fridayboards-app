@@ -7,11 +7,11 @@ import {
   useLocalParticipant,
   useParticipantAttribute,
   useRoomContext,
-} from "@livekit/components-react";
-import { ConnectionState, RoomEvent, Track, type RemoteParticipant } from "livekit-client";
-import { Check, PhoneOff, Settings2, SmilePlus, Sparkles } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { toast } from "sonner";
+} from "@livekit/components-react"
+import { ConnectionState, RoomEvent, Track, type RemoteParticipant } from "livekit-client"
+import { Check, PhoneOff, Settings2, SmilePlus, Sparkles } from "lucide-react"
+import { useCallback, useEffect, useId, useRef, useState } from "react"
+import { toast } from "sonner"
 
 import {
   CALL_LOOK_ATTRIBUTE,
@@ -22,34 +22,37 @@ import {
   parseCallReaction,
   type CallLook,
   type CallReaction,
-} from "@/lib/call-options";
+} from "@/lib/call-options"
 
-type CallPanel = "reactions" | "effects";
+type CallPanel = "reactions" | "effects"
 
 export function CallControls() {
-  const room = useRoomContext();
+  const room = useRoomContext()
   const { localParticipant, isMicrophoneEnabled, isCameraEnabled, isScreenShareEnabled } =
-    useLocalParticipant();
-  const connected = useConnectionState() === ConnectionState.Connected;
-  const look = getCallLook(useParticipantAttribute(CALL_LOOK_ATTRIBUTE, { participant: localParticipant }));
-  const [panel, setPanel] = useState<CallPanel | null>(null);
-  const [savingLook, setSavingLook] = useState(false);
-  const [reaction, setReaction] = useState<{ effect: CallReaction; sequence: number } | null>(null);
-  const controlsRef = useRef<HTMLDivElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const reactionsButton = useRef<HTMLButtonElement>(null);
-  const effectsButton = useRef<HTMLButtonElement>(null);
-  const reactionTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const sequence = useRef(0);
-  const lastSentAt = useRef(-Infinity);
-  const panelId = useId();
-  const canShareScreen = typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getDisplayMedia);
+    useLocalParticipant()
+  const connected = useConnectionState() === ConnectionState.Connected
+  const look = getCallLook(
+    useParticipantAttribute(CALL_LOOK_ATTRIBUTE, { participant: localParticipant }),
+  )
+  const [panel, setPanel] = useState<CallPanel | null>(null)
+  const [savingLook, setSavingLook] = useState(false)
+  const [reaction, setReaction] = useState<{ effect: CallReaction; sequence: number } | null>(null)
+  const controlsRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const reactionsButton = useRef<HTMLButtonElement>(null)
+  const effectsButton = useRef<HTMLButtonElement>(null)
+  const reactionTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const sequence = useRef(0)
+  const lastSentAt = useRef(-Infinity)
+  const panelId = useId()
+  const canShareScreen =
+    typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getDisplayMedia)
 
   const showReaction = useCallback((effect: CallReaction) => {
-    clearTimeout(reactionTimeout.current);
-    setReaction({ effect, sequence: ++sequence.current });
-    reactionTimeout.current = setTimeout(() => setReaction(null), 2400);
-  }, []);
+    clearTimeout(reactionTimeout.current)
+    setReaction({ effect, sequence: ++sequence.current })
+    reactionTimeout.current = setTimeout(() => setReaction(null), 2400)
+  }, [])
 
   useEffect(() => {
     function receiveReaction(
@@ -58,61 +61,61 @@ export function CallControls() {
       _kind?: unknown,
       topic?: string,
     ) {
-      if (topic !== CALL_REACTION_TOPIC || !sender) return;
-      const effect = parseCallReaction(payload);
-      if (effect) showReaction(effect);
+      if (topic !== CALL_REACTION_TOPIC || !sender) return
+      const effect = parseCallReaction(payload)
+      if (effect) showReaction(effect)
     }
 
-    room.on(RoomEvent.DataReceived, receiveReaction);
+    room.on(RoomEvent.DataReceived, receiveReaction)
     return () => {
-      room.off(RoomEvent.DataReceived, receiveReaction);
-      clearTimeout(reactionTimeout.current);
-    };
-  }, [room, showReaction]);
+      room.off(RoomEvent.DataReceived, receiveReaction)
+      clearTimeout(reactionTimeout.current)
+    }
+  }, [room, showReaction])
 
   useEffect(() => {
-    if (!panel) return;
-    panelRef.current?.querySelector("button")?.focus();
+    if (!panel) return
+    panelRef.current?.querySelector("button")?.focus()
 
     function closeOnOutsideClick(event: PointerEvent) {
       if (event.target instanceof Node && !controlsRef.current?.contains(event.target)) {
-        setPanel(null);
+        setPanel(null)
       }
     }
 
-    document.addEventListener("pointerdown", closeOnOutsideClick, true);
-    return () => document.removeEventListener("pointerdown", closeOnOutsideClick, true);
-  }, [panel]);
+    document.addEventListener("pointerdown", closeOnOutsideClick, true)
+    return () => document.removeEventListener("pointerdown", closeOnOutsideClick, true)
+  }, [panel])
 
   function closePanel() {
-    (panel === "reactions" ? reactionsButton : effectsButton).current?.focus();
-    setPanel(null);
+    ;(panel === "reactions" ? reactionsButton : effectsButton).current?.focus()
+    setPanel(null)
   }
 
   async function sendReaction(effect: CallReaction) {
-    if (!connected || performance.now() - lastSentAt.current < 500) return;
-    lastSentAt.current = performance.now();
-    closePanel();
+    if (!connected || performance.now() - lastSentAt.current < 500) return
+    lastSentAt.current = performance.now()
+    closePanel()
     try {
       await localParticipant.publishData(new TextEncoder().encode(effect.id), {
         topic: CALL_REACTION_TOPIC,
         reliable: true,
-      });
-      if (room.state === ConnectionState.Connected) showReaction(effect);
+      })
+      if (room.state === ConnectionState.Connected) showReaction(effect)
     } catch {
-      toast.error("Couldn’t send the reaction. Try again.");
+      toast.error("Couldn’t send the reaction. Try again.")
     }
   }
 
   async function selectLook(nextLook: CallLook) {
-    if (!connected || savingLook || nextLook === look) return;
-    setSavingLook(true);
+    if (!connected || savingLook || nextLook === look) return
+    setSavingLook(true)
     try {
-      await localParticipant.setAttributes({ [CALL_LOOK_ATTRIBUTE]: nextLook });
+      await localParticipant.setAttributes({ [CALL_LOOK_ATTRIBUTE]: nextLook })
     } catch {
-      toast.error("Couldn’t apply the camera effect. Try again.");
+      toast.error("Couldn’t apply the camera effect. Try again.")
     } finally {
-      setSavingLook(false);
+      setSavingLook(false)
     }
   }
 
@@ -122,8 +125,8 @@ export function CallControls() {
       className="board-call-controls"
       onKeyDown={(event) => {
         if (event.key === "Escape" && panel) {
-          event.stopPropagation();
-          closePanel();
+          event.stopPropagation()
+          closePanel()
         }
       }}
     >
@@ -228,7 +231,9 @@ export function CallControls() {
           role="group"
           aria-label={panel === "reactions" ? "Send a reaction" : "Camera effects"}
         >
-          <p className="board-call-panel-title">{panel === "reactions" ? "Send a reaction" : "Camera effects"}</p>
+          <p className="board-call-panel-title">
+            {panel === "reactions" ? "Send a reaction" : "Camera effects"}
+          </p>
           {panel === "reactions" ? (
             <div className="board-call-choices board-call-emojis">
               {CALL_REACTIONS.map((effect) => (
@@ -266,5 +271,5 @@ export function CallControls() {
         </div>
       )}
     </div>
-  );
+  )
 }

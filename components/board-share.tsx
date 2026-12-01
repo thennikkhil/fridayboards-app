@@ -37,31 +37,57 @@ export function BoardShare({ boardId }: { boardId: string }) {
 
   return (
     <>
-      <button type="button" aria-haspopup="dialog" onClick={() => {
-        dialog.current?.showModal()
-        if (!url && !pending) loadLink()
-      }}>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => {
+          dialog.current?.showModal()
+          if (!url && !pending) loadLink()
+        }}
+      >
         <Icon name="share" size={17} /> Share
       </button>
-      <dialog ref={dialog} className="profile-dialog board-share-dialog" aria-labelledby={id}
+      <dialog
+        ref={dialog}
+        className="profile-dialog board-share-dialog"
+        aria-labelledby={id}
         onClose={() => setMessage("")}
-        onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close() }}>
+        onClick={(event) => {
+          if (event.target === event.currentTarget) dialog.current?.close()
+        }}
+      >
         <section>
           <h2 id={id}>Share this board</h2>
           <p>Anyone who accepts this invite can view and edit this board only.</p>
           {url && (
-            <input ref={input} type="url" aria-label="Board invite link" readOnly
-              value={url} onFocus={(event) => event.currentTarget.select()} />
+            <input
+              ref={input}
+              type="url"
+              aria-label="Board invite link"
+              readOnly
+              value={url}
+              onFocus={(event) => event.currentTarget.select()}
+            />
           )}
           {(pending || message) && <p role="status">{pending ? "Loading invite…" : message}</p>}
           <footer>
-            <button type="button" className="board-rename-cancel" onClick={() => dialog.current?.close()}>
+            <button
+              type="button"
+              className="board-rename-cancel"
+              onClick={() => dialog.current?.close()}
+            >
               Done
             </button>
             {url ? (
-              <button type="button" className="ink-btn small" onClick={() => void copy()}>Copy invite link</button>
-            ) : !pending && (
-              <button type="button" className="ink-btn small" onClick={loadLink}>Try again</button>
+              <button type="button" className="ink-btn small" onClick={() => void copy()}>
+                Copy invite link
+              </button>
+            ) : (
+              !pending && (
+                <button type="button" className="ink-btn small" onClick={loadLink}>
+                  Try again
+                </button>
+              )
             )}
           </footer>
         </section>

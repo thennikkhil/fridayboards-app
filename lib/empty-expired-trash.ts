@@ -36,13 +36,24 @@ export async function emptyExpiredTrash() {
     await connectDb()
     const expired = { deletedAt: { $lte: recycleBinCutoff() } }
     const [boards, spaces] = await Promise.all([
-      Board.find(expired).sort({ deletedAt: 1 }).select("_id").limit(BATCH_SIZE).lean<{ _id: unknown }[]>(),
-      Workspace.find(expired).sort({ deletedAt: 1 }).select("_id").limit(1).lean<{ _id: unknown }[]>(),
+      Board.find(expired)
+        .sort({ deletedAt: 1 })
+        .select("_id")
+        .limit(BATCH_SIZE)
+        .lean<{ _id: unknown }[]>(),
+      Workspace.find(expired)
+        .sort({ deletedAt: 1 })
+        .select("_id")
+        .limit(1)
+        .lean<{ _id: unknown }[]>(),
     ])
     await purgeBoards(boards)
     for (const space of spaces) {
       const workspaceId = String(space._id)
-      const spaceBoards = await Board.find({ workspaceId }).select("_id").limit(BATCH_SIZE).lean<{ _id: unknown }[]>()
+      const spaceBoards = await Board.find({ workspaceId })
+        .select("_id")
+        .limit(BATCH_SIZE)
+        .lean<{ _id: unknown }[]>()
       await purgeBoards(spaceBoards)
       if (!(await Board.exists({ workspaceId }))) {
         await Membership.deleteMany({ workspaceId })

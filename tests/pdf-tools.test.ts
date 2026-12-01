@@ -51,25 +51,37 @@ it("registers the board toolbar tools and writes PDF annotations that survive do
     const dispatch = (phase: "down" | "move" | "up", x: number, y: number) => {
       const point = { x, y }
       interaction.dispatchPointer({
-        phase, viewport: point, page: { ref: page, point, scale: 1 },
+        phase,
+        viewport: point,
+        page: { ref: page, point, scale: 1 },
         modifiers: { shift: false, alt: false, ctrl: false, meta: false },
       })
     }
-    for (const [tool, x, y] of [["square", 45, 120], ["circle", 150, 120], ["free-text", 235, 120], ["note", 350, 215]] as const) {
+    for (const [tool, x, y] of [
+      ["square", 45, 120],
+      ["circle", 150, 120],
+      ["free-text", 235, 120],
+      ["note", 350, 215],
+    ] as const) {
       const before = annotation.list().length
       interaction.activateTool(tool)
       dispatch("down", x, y)
       dispatch("up", x, y)
       await vi.waitFor(() => expect(annotation.list()).toHaveLength(before + 1))
-      await vi.waitFor(() => expect(annotation.list().every(({ ref }) => !annotation.isPending(ref))).toBe(true))
+      await vi.waitFor(() =>
+        expect(annotation.list().every(({ ref }) => !annotation.isPending(ref))).toBe(true),
+      )
       if (tool === "free-text") {
         await vi.waitFor(() => expect(annotation.text.getEditing()?.subtype).toBe("free-text"))
         annotation.draftContents(annotation.text.getEditing()!.ref, "PDF text box")
         await annotation.text.end()
       }
     }
-    await vi.waitFor(() => expect(annotation.list().map(({ subtype }) => subtype))
-      .toEqual(expect.arrayContaining(["square", "circle", "free-text", "text"])))
+    await vi.waitFor(() =>
+      expect(annotation.list().map(({ subtype }) => subtype)).toEqual(
+        expect.arrayContaining(["square", "circle", "free-text", "text"]),
+      ),
+    )
     const note = annotation.list().find(({ subtype }) => subtype === "text")!
     await annotation.comments.setText(note.ref, "Review this page")
 
@@ -90,27 +102,45 @@ it("registers the board toolbar tools and writes PDF annotations that survive do
         selection.clear()
         continue
       }
-      await vi.waitFor(() => expect(annotation.list().some(({ subtype, ref }) => subtype === tool && !annotation.isPending(ref))).toBe(true))
+      await vi.waitFor(() =>
+        expect(
+          annotation
+            .list()
+            .some(({ subtype, ref }) => subtype === tool && !annotation.isPending(ref)),
+        ).toBe(true),
+      )
     }
     const historyCompleted = vi.fn()
     history.onUndone(historyCompleted)
     expect(history.canUndo()).toBe(true)
     history.undo()
-    await vi.waitFor(() => expect(historyCompleted).toHaveBeenCalledWith(expect.objectContaining({ redo: false, skipped: 0 })))
+    await vi.waitFor(() =>
+      expect(historyCompleted).toHaveBeenCalledWith(
+        expect.objectContaining({ redo: false, skipped: 0 }),
+      ),
+    )
     expect(annotation.list().some(({ subtype }) => subtype === "underline")).toBe(false)
     history.redo()
-    await vi.waitFor(() => expect(historyCompleted).toHaveBeenCalledWith(expect.objectContaining({ redo: true, skipped: 0 })))
+    await vi.waitFor(() =>
+      expect(historyCompleted).toHaveBeenCalledWith(
+        expect.objectContaining({ redo: true, skipped: 0 }),
+      ),
+    )
     expect(annotation.list().some(({ subtype }) => subtype === "underline")).toBe(true)
 
     const bytes = await kernel.documents.download(document.id)
     const { document: exported } = await kernel.documents.open({ kind: "bytes", bytes })
     const reopened = kernel.capability(AnnotationToken, exported.id)
-    await vi.waitFor(() => expect(reopened.list()).toEqual(expect.arrayContaining([
-      expect.objectContaining({ subtype: "text", contents: "Review this page" }),
-      expect.objectContaining({ subtype: "free-text", contents: "PDF text box" }),
-      expect.objectContaining({ subtype: "highlight" }),
-      expect.objectContaining({ subtype: "underline" }),
-    ])))
+    await vi.waitFor(() =>
+      expect(reopened.list()).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ subtype: "text", contents: "Review this page" }),
+          expect.objectContaining({ subtype: "free-text", contents: "PDF text box" }),
+          expect.objectContaining({ subtype: "highlight" }),
+          expect.objectContaining({ subtype: "underline" }),
+        ]),
+      ),
+    )
   } finally {
     await kernel.destroy()
     await engine.destroy()

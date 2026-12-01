@@ -1,7 +1,13 @@
 import type { CSSProperties, PointerEvent } from "react"
 import { RESIZE_HANDLES, type ResizeHandle } from "@/lib/board-resize"
 
-export function ResizeHandles({ color, scale = 1, onPointerDown, onPointerMove, onPointerUp }: {
+export function ResizeHandles({
+  color,
+  scale = 1,
+  onPointerDown,
+  onPointerMove,
+  onPointerUp,
+}: {
   color: string
   scale?: number
   onPointerDown?: (event: PointerEvent<HTMLDivElement>, handle: ResizeHandle) => void

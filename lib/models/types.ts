@@ -13,4 +13,10 @@ export type BoardDoc = {
   updatedAt: Date
 }
 export type MembershipDoc = { workspaceId: string; userId: string; role: "owner" | "member" }
-export type WorkspaceDoc = { _id: unknown; name: string; ownerId: string; inviteCode: string; icon?: SpaceIcon }
+export type WorkspaceDoc = {
+  _id: unknown
+  name: string
+  ownerId: string
+  inviteCode: string
+  icon?: SpaceIcon
+}

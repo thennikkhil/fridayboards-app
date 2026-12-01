@@ -49,7 +49,7 @@ describe("canvas resize handles", () => {
   })
 
   it("allows wrapped text to grow while keeping the bottom edge anchored during a top resize", () => {
-    const options = { ...limits, minHeightForWidth: (width: number) => width < 140 ? 120 : 50 }
+    const options = { ...limits, minHeightForWidth: (width: number) => (width < 140 ? 120 : 50) }
     expect(resizeBounds(start, "nw", 40, 10, options)).toEqual({ x: 140, y: 160, w: 120, h: 120 })
     expect(resizeBounds(start, "w", 40, 0, options)).toEqual({ x: 140, y: 200, w: 120, h: 120 })
   })

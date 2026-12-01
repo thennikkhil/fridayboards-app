@@ -34,8 +34,8 @@ export function Landing() {
               <em>Make it visible.</em>
             </h1>
             <p>
-              The cozy collaborative canvas for notes, ideas, study sessions,
-              and beautifully organized chaos.
+              The cozy collaborative canvas for notes, ideas, study sessions, and beautifully
+              organized chaos.
             </p>
             <div className="hero-actions">
               <button className="coral-btn" onClick={() => router.push("/dashboard")}>
@@ -43,7 +43,9 @@ export function Landing() {
               </button>
               <button
                 className="watch-btn"
-                onClick={() => document.getElementById("features")?.scrollIntoView({ behavior: "smooth" })}
+                onClick={() =>
+                  document.getElementById("features")?.scrollIntoView({ behavior: "smooth" })
+                }
               >
                 <span>
                   <Icon name="play" size={17} />
@@ -65,10 +67,7 @@ export function Landing() {
               </span>
             </div>
           </div>
-          <div
-            className="hero-art"
-            aria-label="A playful preview of a collaborative moodboard"
-          >
+          <div className="hero-art" aria-label="A playful preview of a collaborative moodboard">
             <div className="orbit orbit-one" />
             <div className="orbit orbit-two" />
             <div className="paper board-preview">
@@ -142,10 +141,7 @@ export function Landing() {
                 <Icon name="spark" />
               </div>
               <h3>A canvas that keeps up</h3>
-              <p>
-                Sketch, type, paste, link. Follow every thought without breaking
-                your flow.
-              </p>
+              <p>Sketch, type, paste, link. Follow every thought without breaking your flow.</p>
               <div className="feature-art flow-art">
                 <span>research</span>
                 <span>idea!</span>
@@ -160,10 +156,7 @@ export function Landing() {
                 <Icon name="share" />
               </div>
               <h3>Better, together</h3>
-              <p>
-                Invite your project crew. See cursors, leave notes, and build in
-                real time.
-              </p>
+              <p>Invite your project crew. See cursors, leave notes, and build in real time.</p>
               <div className="feature-art people-art">
                 <i>M</i>
                 <i>J</i>
@@ -180,10 +173,7 @@ export function Landing() {
                 <Icon name="music" />
               </div>
               <h3>Set the mood</h3>
-              <p>
-                Embed videos, play focus beats, and make study time feel less
-                like a chore.
-              </p>
+              <p>Embed videos, play focus beats, and make study time feel less like a chore.</p>
               <div className="feature-art player">
                 <div className="album">♫</div>
                 <div>

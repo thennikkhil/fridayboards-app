@@ -4,7 +4,11 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react"
 import { Pencil, X } from "lucide-react"
 import { renameBoard } from "@/app/actions"
 
-export function BoardRenameDialog({ board, onClose, onRenamed }: {
+export function BoardRenameDialog({
+  board,
+  onClose,
+  onRenamed,
+}: {
   board: { id: string; title: string }
   onClose: () => void
   onRenamed: () => void
@@ -17,7 +21,9 @@ export function BoardRenameDialog({ board, onClose, onRenamed }: {
   const title = name.trim()
   const canSave = title.length > 0 && title !== board.title && !saving
 
-  useEffect(() => { dialog.current?.showModal() }, [])
+  useEffect(() => {
+    dialog.current?.showModal()
+  }, [])
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -41,25 +47,51 @@ export function BoardRenameDialog({ board, onClose, onRenamed }: {
       className="profile-dialog board-rename-dialog"
       aria-labelledby={`${id}-heading`}
       onClose={onClose}
-      onCancel={(event) => { if (saving) event.preventDefault() }}
-      onClick={(event) => { if (!saving && event.target === event.currentTarget) event.currentTarget.close() }}
+      onCancel={(event) => {
+        if (saving) event.preventDefault()
+      }}
+      onClick={(event) => {
+        if (!saving && event.target === event.currentTarget) event.currentTarget.close()
+      }}
     >
       <form onSubmit={save}>
         <header>
-          <span className="board-rename-icon" aria-hidden="true"><Pencil size={17} /></span>
+          <span className="board-rename-icon" aria-hidden="true">
+            <Pencil size={17} />
+          </span>
           <h2 id={`${id}-heading`}>Rename board</h2>
-          <button type="button" className="board-rename-close" aria-label="Close rename dialog"
-            disabled={saving} onClick={() => dialog.current?.close()}>
+          <button
+            type="button"
+            className="board-rename-close"
+            aria-label="Close rename dialog"
+            disabled={saving}
+            onClick={() => dialog.current?.close()}
+          >
             <X size={17} aria-hidden="true" />
           </button>
         </header>
         <label htmlFor={`${id}-name`}>Board name</label>
-        <input id={`${id}-name`} autoFocus required value={name} maxLength={80} readOnly={saving}
+        <input
+          id={`${id}-name`}
+          autoFocus
+          required
+          value={name}
+          maxLength={80}
+          readOnly={saving}
           onFocus={(event) => event.currentTarget.select()}
-          onChange={(event) => { setName(event.target.value); setError("") }} />
+          onChange={(event) => {
+            setName(event.target.value)
+            setError("")
+          }}
+        />
         {error && <p role="alert">{error}</p>}
         <footer>
-          <button type="button" className="board-rename-cancel" disabled={saving} onClick={() => dialog.current?.close()}>
+          <button
+            type="button"
+            className="board-rename-cancel"
+            disabled={saving}
+            onClick={() => dialog.current?.close()}
+          >
             Cancel
           </button>
           <button type="submit" className="ink-btn small" disabled={!canSave}>

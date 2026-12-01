@@ -11,7 +11,10 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
 vi.mock("@/lib/db", () => ({ connectDb: vi.fn() }))
 vi.mock("@/lib/session", () => ({ requireUser, getMemberWorkspace }))
 vi.mock("@/lib/models", () => ({
-  Board: { findOne: (...args: unknown[]) => ({ lean: () => findBoard(...args) }), updateOne: updateBoard },
+  Board: {
+    findOne: (...args: unknown[]) => ({ lean: () => findBoard(...args) }),
+    updateOne: updateBoard,
+  },
 }))
 
 import { renameBoard } from "@/app/actions"
@@ -39,7 +42,9 @@ describe("renameBoard", () => {
   it("rejects nonmembers and malformed board IDs", async () => {
     getMemberWorkspace.mockResolvedValue(null)
     await expect(renameBoard(id, "New name")).rejects.toThrow("Not allowed")
-    await expect(renameBoard({ $ne: null } as unknown as string, "New name")).rejects.toThrow("Invalid board ID")
+    await expect(renameBoard({ $ne: null } as unknown as string, "New name")).rejects.toThrow(
+      "Invalid board ID",
+    )
     expect(findBoard).toHaveBeenCalledTimes(1)
     expect(updateBoard).not.toHaveBeenCalled()
   })

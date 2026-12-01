@@ -16,7 +16,7 @@ afterEach(() => {
 it("refreshes an older cache entry with a request for 20 videos", async () => {
   const oldCache = { results: Array.from({ length: 8 }, () => ({ id: "older" })), resultLimit: 8 }
   findOne.mockImplementation(({ resultLimit }) => ({
-    lean: async () => resultLimit === oldCache.resultLimit ? oldCache : null,
+    lean: async () => (resultLimit === oldCache.resultLimit ? oldCache : null),
   }))
   vi.stubEnv("YOUTUBE_API_KEY", "test-key")
   const items = Array.from({ length: 20 }, (_, index) => ({
@@ -34,7 +34,11 @@ it("refreshes an older cache entry with a request for 20 videos", async () => {
   expect(response.status).toBe(200)
   expect((await response.json()).results).toHaveLength(20)
   expect(fetchVideo).toHaveBeenCalledOnce()
-  expect(updateOne).toHaveBeenCalledWith({ query: "design" }, expect.objectContaining({ resultLimit: 20 }), { upsert: true })
+  expect(updateOne).toHaveBeenCalledWith(
+    { query: "design" },
+    expect.objectContaining({ resultLimit: 20 }),
+    { upsert: true },
+  )
 })
 
 it("reuses a current cache entry even when YouTube returned fewer matches", async () => {
@@ -46,6 +50,8 @@ it("reuses a current cache entry even when YouTube returned fewer matches", asyn
   const response = await GET(new NextRequest("http://localhost/api/youtube/search?q=specific"))
 
   expect(await response.json()).toEqual({ results })
-  expect(findOne).toHaveBeenCalledWith(expect.objectContaining({ query: "specific", resultLimit: 20 }))
+  expect(findOne).toHaveBeenCalledWith(
+    expect.objectContaining({ query: "specific", resultLimit: 20 }),
+  )
   expect(fetchVideo).not.toHaveBeenCalled()
 })

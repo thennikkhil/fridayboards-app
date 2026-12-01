@@ -19,7 +19,11 @@ it("keeps a large note readable at half zoom", () => {
 })
 
 it("reserves width for the full toolbar even on narrow or tall notes", () => {
-  for (const [width, height, zoom] of [[280, 1200, 1], [960, 400, 0.5], [280, 240, 0.25]]) {
+  for (const [width, height, zoom] of [
+    [280, 1200, 1],
+    [960, 400, 0.5],
+    [280, 240, 0.25],
+  ]) {
     expect(notesLayout(width, height, zoom).toolbarSize * 22).toBeLessThanOrEqual(width)
   }
 })

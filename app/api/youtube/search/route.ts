@@ -13,32 +13,54 @@ function limited(uid: string) {
   hits.set(uid, arr)
   return arr.length > 8
 }
-const decode = (s: string) => s.replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+const decode = (s: string) =>
+  s
+    .replace(/&amp;/g, "&")
+    .replace(/&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
 
 export async function GET(req: NextRequest) {
   const user = await getUser()
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
   const parsed = z.string().trim().min(1).max(100).safeParse(req.nextUrl.searchParams.get("q"))
-  if (!parsed.success) return NextResponse.json({ error: "Type something to search" }, { status: 400 })
+  if (!parsed.success)
+    return NextResponse.json({ error: "Type something to search" }, { status: 400 })
   const query = parsed.data.toLowerCase()
 
   await connectDb()
-  const cached = await YtCache.findOne({ query, resultLimit: RESULT_LIMIT, expiresAt: { $gt: new Date() } }).lean<any>()
+  const cached = await YtCache.findOne({
+    query,
+    resultLimit: RESULT_LIMIT,
+    expiresAt: { $gt: new Date() },
+  }).lean<any>()
   if (cached) return NextResponse.json({ results: cached.results })
 
-  if (limited(user.id)) return NextResponse.json({ error: "Slow down — try again in a minute" }, { status: 429 })
+  if (limited(user.id))
+    return NextResponse.json({ error: "Slow down — try again in a minute" }, { status: 429 })
   const key = process.env.YOUTUBE_API_KEY
   if (!key) return NextResponse.json({ error: "YouTube search isn't configured" }, { status: 500 })
 
   const url = new URL("https://www.googleapis.com/youtube/v3/search")
   url.search = new URLSearchParams({
-    part: "snippet", type: "video", videoEmbeddable: "true", maxResults: String(RESULT_LIMIT), q: query, key,
+    part: "snippet",
+    type: "video",
+    videoEmbeddable: "true",
+    maxResults: String(RESULT_LIMIT),
+    q: query,
+    key,
   }).toString()
   const r = await fetch(url)
   if (!r.ok)
     return NextResponse.json(
-      { error: r.status === 403 ? "Search quota reached for today — paste a YouTube link instead." : "YouTube search failed" },
+      {
+        error:
+          r.status === 403
+            ? "Search quota reached for today — paste a YouTube link instead."
+            : "YouTube search failed",
+      },
       { status: r.status === 403 ? 429 : 502 },
     )
   const j = await r.json()

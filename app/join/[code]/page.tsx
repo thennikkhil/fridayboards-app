@@ -11,11 +11,7 @@ import { InactiveInvite, InviteConfirmation } from "../invite-confirmation"
  * a POST (server action), so merely opening or prefetching a link never joins
  * anyone to a workspace.
  */
-export default async function JoinPage({
-  params,
-}: {
-  params: Promise<{ code: string }>
-}) {
+export default async function JoinPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params
   if (!WORKSPACE_INVITE_CODE.test(code)) return <InactiveInvite />
 
@@ -26,7 +22,9 @@ export default async function JoinPage({
   }
 
   await connectDb()
-  const ws = await Workspace.findOne({ inviteCode: code, deletedAt: null }).select("name").lean<{ name: string }>()
+  const ws = await Workspace.findOne({ inviteCode: code, deletedAt: null })
+    .select("name")
+    .lean<{ name: string }>()
   if (!ws) return <InactiveInvite />
 
   async function accept() {

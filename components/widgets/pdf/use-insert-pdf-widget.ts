@@ -1,15 +1,15 @@
-"use client";
+"use client"
 
-import { LiveMap, LiveObject } from "@liveblocks/client";
-import { useMutation } from "@liveblocks/react";
-import { nanoid } from "nanoid";
+import { LiveMap, LiveObject } from "@liveblocks/client"
+import { useMutation } from "@liveblocks/react"
+import { nanoid } from "nanoid"
 
-import type { WidgetLayer } from "@/lib/liveblocks-types";
+import type { WidgetLayer } from "@/lib/liveblocks-types"
 
-import type { UploadedPdf } from "./upload-pdf";
+import type { UploadedPdf } from "./upload-pdf"
 
-export const PDF_DEFAULT_SIZE = { w: 640, h: 820 };
-export const PDF_MIN_SIZE = { w: 360, h: 320 };
+export const PDF_DEFAULT_SIZE = { w: 640, h: 820 }
+export const PDF_MIN_SIZE = { w: 360, h: 320 }
 
 /**
  * Adds a PDF widget layer to the shared board.
@@ -18,13 +18,13 @@ export const PDF_MIN_SIZE = { w: 360, h: 320 };
 export function useInsertPdfWidget() {
   return useMutation(
     ({ storage }, pdf: UploadedPdf, at: { x: number; y: number }, userId: string) => {
-      let m = storage.get("widgets");
+      let m = storage.get("widgets")
       if (!m) {
-        m = new LiveMap<string, LiveObject<WidgetLayer>>();
-        storage.set("widgets", m);
+        m = new LiveMap<string, LiveObject<WidgetLayer>>()
+        storage.set("widgets", m)
       }
 
-      const id = nanoid();
+      const id = nanoid()
       m.set(
         id,
         new LiveObject<WidgetLayer>({
@@ -45,9 +45,9 @@ export function useInsertPdfWidget() {
             followMe: false,
           }),
         }),
-      );
-      return id;
+      )
+      return id
     },
     [],
-  );
+  )
 }

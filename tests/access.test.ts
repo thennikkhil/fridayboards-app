@@ -5,10 +5,14 @@ const findWorkspace = vi.fn()
 const getMemberWorkspace = vi.fn()
 
 vi.mock("@/lib/db", () => ({ connectDb: vi.fn() }))
-vi.mock("@/lib/session", () => ({ getMemberWorkspace: (...a: unknown[]) => getMemberWorkspace(...a) }))
+vi.mock("@/lib/session", () => ({
+  getMemberWorkspace: (...a: unknown[]) => getMemberWorkspace(...a),
+}))
 vi.mock("@/lib/models", () => ({
   Board: { findOne: (...a: unknown[]) => ({ select: () => ({ lean: () => findBoard(...a) }) }) },
-  Workspace: { findOne: (...a: unknown[]) => ({ select: () => ({ lean: () => findWorkspace(...a) }) }) },
+  Workspace: {
+    findOne: (...a: unknown[]) => ({ select: () => ({ lean: () => findWorkspace(...a) }) }),
+  },
 }))
 
 import { assertBoardMember, BoardAccessError } from "@/lib/db/access"
@@ -37,7 +41,8 @@ describe("assertBoardMember", () => {
 
   it("allows a direct collaborator on the shared board and rejects a sibling in the same space", async () => {
     findBoard.mockImplementation(async ({ _id }) => ({
-      workspaceId: "w1", collaboratorIds: _id === "b1" ? ["u1"] : ["someone-else"],
+      workspaceId: "w1",
+      collaboratorIds: _id === "b1" ? ["u1"] : ["someone-else"],
     }))
     getMemberWorkspace.mockResolvedValue(null)
     findWorkspace.mockResolvedValue({ ownerId: "owner" })

@@ -48,25 +48,47 @@ function ProfileControls({ name }: { name: string }) {
       <form onSubmit={saveName}>
         <label htmlFor="profile-name">Display name</label>
         <div className="profile-edit">
-          <input id="profile-name" autoComplete="name" required maxLength={80} value={draft}
-            disabled={!!busy} onChange={(event) => { setDraft(event.target.value); setMessage("") }} />
-          <button className="ink-btn small" disabled={!!busy || !draft.trim() || draft.trim() === name}>
+          <input
+            id="profile-name"
+            autoComplete="name"
+            required
+            maxLength={80}
+            value={draft}
+            disabled={!!busy}
+            onChange={(event) => {
+              setDraft(event.target.value)
+              setMessage("")
+            }}
+          />
+          <button
+            className="ink-btn small"
+            disabled={!!busy || !draft.trim() || draft.trim() === name}
+          >
             {busy === "save" ? "Saving…" : "Save name"}
           </button>
         </div>
       </form>
       <footer>
-        <div><h3>Current session</h3><p>Sign out of Fridayboards on this device.</p></div>
+        <div>
+          <h3>Current session</h3>
+          <p>Sign out of Fridayboards on this device.</p>
+        </div>
         <button className="profile-signout" disabled={!!busy} onClick={signOut}>
           <LogOut size={16} aria-hidden="true" /> {busy === "logout" ? "Signing out…" : "Sign out"}
         </button>
       </footer>
-      <p className="profile-status" role="status">{message}</p>
+      <p className="profile-status" role="status">
+        {message}
+      </p>
     </>
   )
 }
 
-export function ProfileDialog({ user, workspace, onClose }: {
+export function ProfileDialog({
+  user,
+  workspace,
+  onClose,
+}: {
   user: { name: string; email: string; emailVerified: boolean }
   workspace: string
   onClose: () => void
@@ -78,8 +100,15 @@ export function ProfileDialog({ user, workspace, onClose }: {
   }, [])
 
   return (
-    <dialog ref={ref} className="profile-dialog" aria-labelledby="profile-heading" onClose={onClose}
-      onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close() }}>
+    <dialog
+      ref={ref}
+      className="profile-dialog"
+      aria-labelledby="profile-heading"
+      onClose={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) event.currentTarget.close()
+      }}
+    >
       <div className="profile-card">
         <div className="profile-title">
           <h2 id="profile-heading">Your profile</h2>
@@ -88,13 +117,21 @@ export function ProfileDialog({ user, workspace, onClose }: {
           </button>
         </div>
         <header>
-          <span className="profile-avatar" aria-hidden="true">{user.name[0]?.toUpperCase()}</span>
-          <div><strong>{user.name}</strong><p>Free plan</p></div>
+          <span className="profile-avatar" aria-hidden="true">
+            {user.name[0]?.toUpperCase()}
+          </span>
+          <div>
+            <strong>{user.name}</strong>
+            <p>Free plan</p>
+          </div>
         </header>
         <dl>
           <dt>Email</dt>
-          <dd>{user.email} <small>{user.emailVerified ? "Verified" : "Unverified"}</small></dd>
-          <dt>Current workspace</dt><dd>{workspace}</dd>
+          <dd>
+            {user.email} <small>{user.emailVerified ? "Verified" : "Unverified"}</small>
+          </dd>
+          <dt>Current workspace</dt>
+          <dd>{workspace}</dd>
         </dl>
         <ProfileControls name={user.name} />
       </div>
