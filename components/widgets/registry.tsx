@@ -1,5 +1,6 @@
 import dynamic from 'next/dynamic'
 import type { ComponentType } from 'react'
+import { FileText, Hash, NotebookPen, Play, Video, type LucideIcon } from 'lucide-react'
 import { Counter } from './counter'
 import { YouTube } from "./youtube"
 
@@ -36,7 +37,7 @@ export type WidgetProps = {
 export type WidgetDef = {
   type: string
   name: string
-  icon: string
+  icon: LucideIcon
   defaultSize: { w: number; h: number }
   minSize: { w: number; h: number }
   initialData: () => WidgetData
@@ -55,7 +56,7 @@ export const WIDGETS: Record<string, WidgetDef> = {
   counter: {
     type: 'counter',
     name: 'Sticky counter',
-    icon: '🔢',
+    icon: Hash,
     defaultSize: { w: 260, h: 220 },
     minSize: { w: 200, h: 160 },
     initialData: () => ({ count: 0, label: '' }),
@@ -64,7 +65,7 @@ export const WIDGETS: Record<string, WidgetDef> = {
   youtube: {
     type: "youtube",
     name: "YouTube",
-    icon: "▶️",
+    icon: Play,
     defaultSize: { w: 480, h: 360 },
     minSize: { w: 320, h: 260 },
     initialData: () => ({ videoId: "", isPlaying: false, positionSec: 0, updatedAt: 0, by: "" }),
@@ -73,7 +74,7 @@ export const WIDGETS: Record<string, WidgetDef> = {
   pdf: {
     type: 'pdf',
     name: 'PDF',
-    icon: '📄',
+    icon: FileText,
     defaultSize: { w: 640, h: 820 },
     minSize: { w: 360, h: 320 },
     initialData: () => ({ fileId: null, fileName: null }),
@@ -82,7 +83,7 @@ export const WIDGETS: Record<string, WidgetDef> = {
   call: {
     type: "call",
     name: "Video call",
-    icon: "📹",
+    icon: Video,
     defaultSize: { w: 560, h: 420 },
     minSize: { w: 320, h: 260 },
     initialData: () => ({}),
@@ -91,7 +92,7 @@ export const WIDGETS: Record<string, WidgetDef> = {
   notes: {
     type: 'notes',
     name: 'Notes',
-    icon: '📝',
+    icon: NotebookPen,
     defaultSize: { w: 420, h: 520 },
     minSize: { w: 280, h: 240 },
     initialData: () => ({}),

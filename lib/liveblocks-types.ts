@@ -1,12 +1,15 @@
 import type { LiveMap, LiveObject, LsonObject } from '@liveblocks/client';
+import type { BoardShape, ShapeColor } from './board-shapes';
 export type Layer = {
-  kind: 'path' | 'rect' | 'triangle' | 'ellipse' | 'cylinder' | 'text' | 'note' | 'image';
+  kind: 'path' | BoardShape | 'text' | 'note' | 'image';
   x: number;
   y: number;
   w: number;
   h: number;
   fill: string;
   text?: string;
+  textBox?: boolean;
+  shapeColor?: ShapeColor;
   fileId?: string;
   fileName?: string;
   points?: number[]; // flat [x,y,x,y...] relative to (x,y), paths only

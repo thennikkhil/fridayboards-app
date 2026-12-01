@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { LiveMap, LiveObject, type LsonObject } from '@liveblocks/client';
 import {
@@ -16,43 +16,35 @@ import {
   useCanRedo,
 } from '@liveblocks/react/suspense';
 import { nanoid } from 'nanoid';
-import { Focus, ImagePlus, NotebookPen, Video } from 'lucide-react';
+import { ArrowLeft, Focus } from 'lucide-react';
 import { toast } from 'sonner';
 import { renameBoard } from '@/app/actions';
 import type { Layer, WidgetLayer } from '@/lib/liveblocks-types';
 import { isFromWidgetBody } from '@/lib/utils/widget-events';
+import { usePointerFrame } from '@/lib/utils/use-pointer-frame';
 import { AddPdfButton } from './widgets/pdf/add-pdf-button';
 import { IMAGE_TYPES } from '@/lib/board-file-types';
 import { useCanvasMedia } from './widgets/use-canvas-media';
 import { WIDGETS, type WSnap, type WidgetData } from './widgets/registry';
 import { WidgetShell } from './widgets/widget-shell';
 import { Icon, type IconName } from './ui-kit';
+import { BoardToolbar } from './whiteboard/board-toolbar';
+import { isBoardShape, type BoardShape, type ShapeColor } from '@/lib/board-shapes';
 
-const tools: { name: IconName; label: string }[] = [
-  { name: 'cursor', label: 'Select' },
-  { name: 'pen', label: 'Draw' },
-  { name: 'text', label: 'Text' },
-  { name: 'shapes', label: 'Shapes' },
-  { name: 'link', label: 'Sticky' },
-  { name: 'image', label: 'Media' },
-  { name: 'music', label: 'Music' },
-];
 type Props = {
   board: { id: string; title: string };
   user: { id: string; name: string };
   inviteCode: string;
 };
-import { INK, BLUE, glow, lineCount, pathD, renderLayer, type Item } from './whiteboard/render-layer';
+import { INK, lineCount, pathD, renderLayer, type Item } from './whiteboard/render-layer';
 
 const HINTS: Record<string, string> = {
   cursor:
     'Click to select, drag to move. Drag the corner to resize. Delete removes. Scroll to pan, Ctrl+scroll to zoom.',
   pen: 'Draw freely — everyone sees your strokes live.',
-  text: 'Click to place text, then just type. Double-click any text, note or shape to edit it.',
-  shapes: 'Pick a shape from the little panel, then drag on the canvas. Double-click a shape to write inside it.',
+  text: 'Click to add a text box. Select it and drag the corner to resize.',
+  shapes: 'Choose a shape and color, then drag on the canvas.',
   link: 'Click to drop a sticky note and type straight away. Double-click to edit it later.',
-  image: 'Paste or drop an image, or choose Upload image. Select an image to move or resize it.',
-  music: 'Focus tape is open — toggle it from the Music tool.',
   eraser: 'Drag over anything to erase it.',
 };
 
@@ -106,34 +98,41 @@ export function Whiteboard(props: Props) {
 type Gesture =
   | { t: 'pan'; sx: number; sy: number; cx: number; cy: number }
   | { t: 'move'; id: string; px: number; py: number; ox: number; oy: number }
-  | { t: 'resize'; id: string; ox: number; oy: number; imageRatio?: number }
+  | { t: 'resize'; id: string; ox: number; oy: number; grabX: number; grabY: number; imageRatio?: number; isText: boolean }
   | { t: 'draw'; pts: number[] }
-  | { t: 'shape'; x: number; y: number }
+  | { t: 'shape'; x: number; y: number; shape: BoardShape; color: ShapeColor }
   | { t: 'place'; x: number; y: number }
   | { t: 'erase' };
 
 const canvasOrigin = { x: 0, y: 0, s: 1 };
 const legacyImageHeaderHeight = 36;
+const textMinWidth = 120;
+const textMinHeight = 46;
+type RemovalMark = Pick<Item, 'id' | 'x' | 'y' | 'w' | 'h'>;
 
 function Board({ board, user, inviteCode }: Props) {
   const router = useRouter();
   const go = (_: string) => router.push('/dashboard');
   const [, startT] = useTransition();
   const [tool, setTool] = useState<IconName>('cursor');
-  const [shape, setShape] = useState<'rect' | 'triangle' | 'ellipse' | 'cylinder'>('rect');
+  const [shape, setShape] = useState<BoardShape>('rect');
+  const [shapeColor, setShapeColor] = useState<ShapeColor>('lavender');
   const [editing, setEditing] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const [player, setPlayer] = useState(false);
   const [shared, setShared] = useState(false);
   const [title, setTitle] = useState(board.title);
   const [cam, setCam] = useState(canvasOrigin);
+  const [removalMarks, setRemovalMarks] = useState<RemovalMark[]>([]);
   const [draft, setDraft] = useState<Layer | null>(null);
   const [pen, setPen] = useState<number[] | null>(null);
   const [goingHome, setGoingHome] = useState(false);
   const [titleSaved, setTitleSaved] = useState(true);
   const ref = useRef<HTMLElement>(null);
+  const textMeasureRef = useRef<HTMLDivElement>(null);
   const imageInput = useRef<HTMLInputElement>(null);
   const g = useRef<Gesture | null>(null);
+  const activePointer = useRef<number | null>(null);
   const space = useRef(false);
 
   const history = useHistory();
@@ -157,8 +156,12 @@ function Board({ board, user, inviteCode }: Props) {
     if (!wmap) return [];
     const entries: [string, Omit<WSnap, 'id'>][] =
       wmap instanceof Map ? Array.from(wmap.entries()) : Object.entries(wmap as object);
-    return entries.map(([id, w]) => ({ id, ...w })).sort((a, b) => a.z - b.z);
+    return entries.map(([id, w]) => ({ id, ...w }));
   }, [wmap]);
+  // Raise widgets with CSS without moving a captured pointer's DOM node.
+  const widgetStack = useMemo(() => new Map(
+    [...widgets].sort((a, b) => a.z - b.z).map((widget, index) => [widget.id, index]),
+  ), [widgets]);
   const items: Item[] = useMemo(() => {
     const layersOnCanvas: Item[] = Object.entries(layers ?? {}).map(([id, layer]) => ({
       ...layer,
@@ -274,7 +277,7 @@ function Board({ board, user, inviteCode }: Props) {
       ...(h !== undefined ? { h: h + legacyImageHeaderHeight } : {}),
     });
   }, []);
-  const remove = useMutation(({ storage, setMyPresence }, ids: string[]) => {
+  const removeLayers = useMutation(({ storage, setMyPresence }, ids: string[]) => {
     const layers = storage.get('layers');
     const widgets = storage.get('widgets');
     for (const id of ids) {
@@ -283,6 +286,19 @@ function Board({ board, user, inviteCode }: Props) {
     }
     setMyPresence({ selection: [] });
   }, []);
+
+  const showRemoval = useCallback((marks: RemovalMark[]) => {
+    if (!marks.length || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    setRemovalMarks((current) => [
+      ...current.filter((mark) => !marks.some(({ id }) => id === mark.id)),
+      ...marks,
+    ]);
+  }, []);
+  const remove = useCallback((ids: string[]) => {
+    const marks = itemsRef.current.filter(({ id }) => ids.includes(id));
+    removeLayers(ids);
+    showRemoval(marks);
+  }, [removeLayers, showRemoval]);
 
   const media = useCanvasMedia({
     canvasRef: ref,
@@ -334,7 +350,10 @@ function Board({ board, user, inviteCode }: Props) {
     }
   };
   const pick = (t: IconName) => {
-    if (t === 'music') setPlayer((p) => !p);
+    if (t === 'music') {
+      setPlayer((open) => !open);
+      return;
+    }
     setTool(t);
   };
 
@@ -368,6 +387,25 @@ function Board({ board, user, inviteCode }: Props) {
     createdAt: Date.now(),
     ...extra,
   });
+  const selectedShape = tool === 'cursor' ? items.find((item) => item.id === mySel[0] && isBoardShape(item.kind)) : undefined;
+  const chooseShapeColor = (color: ShapeColor) => {
+    if (selectedShape) patch(selectedShape.id, { shapeColor: color });
+    else setShapeColor(color);
+  };
+  const measureTextHeight = (width: number, text = '') => {
+    const measure = textMeasureRef.current;
+    if (!measure) return textMinHeight;
+    measure.style.width = `${width}px`;
+    measure.textContent = text + '\u200b';
+    return Math.max(textMinHeight, measure.scrollHeight);
+  };
+  const shapeAt = (start: Extract<Gesture, { t: 'shape' }>, end: { x: number; y: number }, final = false) => {
+    const w = Math.abs(end.x - start.x);
+    const h = Math.abs(end.y - start.y);
+    const style = { shapeColor: start.color };
+    if (final && w < 6 && h < 6) return base(start.shape, start.x - 70, start.y - 50, 140, 100, style);
+    return base(start.shape, Math.min(start.x, end.x), Math.min(start.y, end.y), Math.max(12, w), Math.max(12, h), style);
+  };
   const zoomAt = (px: number, py: number, f: number) =>
     setCam((c) => {
       const s = Math.min(4, Math.max(0.25, c.s * f));
@@ -379,17 +417,21 @@ function Board({ board, user, inviteCode }: Props) {
   };
   const fit = () => {
     const ls = [...itemsRef.current, ...widgets.filter((widget) => widget.widgetType !== 'image')];
-    const r = ref.current!.getBoundingClientRect();
+    const canvas = ref.current!;
+    const r = canvas.getBoundingClientRect();
     if (!ls.length) return setCam(canvasOrigin);
+    const toolbar = canvas.parentElement?.querySelector('.board-toolbar')?.getBoundingClientRect();
+    const leftInset = toolbar ? Math.min(r.width / 2, Math.max(0, toolbar.right - r.left + 12)) : 0;
+    const availableWidth = r.width - leftInset;
     const x0 = Math.min(...ls.map((l) => l.x)),
       y0 = Math.min(...ls.map((l) => l.y));
     const x1 = Math.max(...ls.map((l) => l.x + l.w)),
       y1 = Math.max(...ls.map((l) => l.y + l.h));
     const s = Math.min(
       2,
-      Math.max(0.25, Math.min(r.width / (x1 - x0 + 160), r.height / (y1 - y0 + 160))),
+      Math.max(0.25, Math.min(availableWidth / (x1 - x0 + 160), r.height / (y1 - y0 + 160))),
     );
-    setCam({ s, x: r.width / 2 - ((x0 + x1) / 2) * s, y: r.height / 2 - ((y0 + y1) / 2) * s });
+    setCam({ s, x: leftInset + availableWidth / 2 - ((x0 + x1) / 2) * s, y: r.height / 2 - ((y0 + y1) / 2) * s });
   };
 
   // wheel: pan, ctrl/cmd+wheel (and trackpad pinch) zoom — native listener so preventDefault works
@@ -418,8 +460,10 @@ function Board({ board, user, inviteCode }: Props) {
     };
     const dn = (e: KeyboardEvent) => {
       if (isFromWidgetBody(e)) return;
-      const el = e.target as HTMLElement;
-      if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return;
+      if (e.target instanceof Element) {
+        if (e.target.closest('input, textarea, select, [contenteditable]')) return;
+        if (e.code === 'Space' && e.target.closest('button')) return;
+      }
       if (e.code === 'Space') {
         space.current = true;
         e.preventDefault();
@@ -453,10 +497,12 @@ function Board({ board, user, inviteCode }: Props) {
   const mySelRef = useRef<string[]>([]);
   mySelRef.current = mySel as string[];
 
-  const down = (e: React.PointerEvent) => {
-    if (e.button === 2) return;
+  const down = (e: React.PointerEvent<HTMLElement>) => {
+    if (activePointer.current !== null || (e.button !== 0 && e.button !== 1)) return;
     if (isFromWidgetBody(e.nativeEvent)) return;
-    ref.current!.setPointerCapture(e.pointerId);
+    pointerFrame.cancel();
+    activePointer.current = e.pointerId;
+    e.currentTarget.setPointerCapture(e.pointerId);
     const p = world(e);
     if (space.current || e.button === 1) {
       g.current = { t: 'pan', sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y };
@@ -468,13 +514,15 @@ function Board({ board, user, inviteCode }: Props) {
       if (
         cur &&
         cur.kind !== 'path' &&
-        cur.kind !== 'text' &&
         Math.abs(p.x - (cur.x + cur.w)) < 12 / cam.s &&
         Math.abs(p.y - (cur.y + cur.h)) < 12 / cam.s
       ) {
         history.pause();
         g.current = {
           t: 'resize', id: cur.id, ox: cur.x, oy: cur.y,
+          grabX: p.x - cur.x - cur.w,
+          grabY: p.y - cur.y - cur.h,
+          isText: cur.kind === 'text',
           imageRatio: cur.kind === 'image' ? cur.h / cur.w : undefined,
         };
         return;
@@ -494,7 +542,7 @@ function Board({ board, user, inviteCode }: Props) {
       setPen([p.x, p.y]);
       update({ pen: [p.x, p.y] });
     } else if (tool === 'shapes') {
-      g.current = { t: 'shape', x: p.x, y: p.y };
+      g.current = { t: 'shape', x: p.x, y: p.y, shape, color: shapeColor };
     } else if (tool === 'text' || tool === 'link') {
       g.current = { t: 'place', x: p.x, y: p.y };
     } else if (tool === 'eraser') {
@@ -504,7 +552,7 @@ function Board({ board, user, inviteCode }: Props) {
     }
   };
 
-  const move = (e: React.PointerEvent) => {
+  const applyMove = (e: { clientX: number; clientY: number }) => {
     const p = world(e);
     update({ cursor: p });
     const s = g.current;
@@ -513,12 +561,16 @@ function Board({ board, user, inviteCode }: Props) {
       setCam((c) => ({ ...c, x: s.cx + e.clientX - s.sx, y: s.cy + e.clientY - s.sy }));
     else if (s.t === 'move') patch(s.id, { x: s.ox + p.x - s.px, y: s.oy + p.y - s.py });
     else if (s.t === 'resize') {
-      const w = p.x - s.ox;
-      const h = p.y - s.oy;
+      const w = p.x - s.ox - s.grabX;
+      const h = p.y - s.oy - s.grabY;
       if (s.imageRatio) {
         const ratio = s.imageRatio;
         const width = Math.max(8, (w + h * ratio) / (1 + ratio * ratio));
         patch(s.id, { w: width, h: width * ratio });
+      } else if (s.isText) {
+        const item = itemsRef.current.find(({ id }) => id === s.id);
+        const width = Math.max(textMinWidth, w);
+        patch(s.id, { w: width, h: Math.max(h, measureTextHeight(width, item?.text)), textBox: true });
       } else {
         patch(s.id, { w: Math.max(30, w), h: Math.max(30, h) });
       }
@@ -528,25 +580,41 @@ function Board({ board, user, inviteCode }: Props) {
       setPen(c);
       update({ pen: c });
     } else if (s.t === 'shape')
-      setDraft(
-        base(
-          shape,
-          Math.min(s.x, p.x),
-          Math.min(s.y, p.y),
-          Math.abs(p.x - s.x),
-          Math.abs(p.y - s.y),
-        ),
-      );
+      setDraft(shapeAt(s, p));
     else if (s.t === 'erase') {
       const h = hit(p);
       if (h) remove([h.id]);
     }
   };
 
-  const up = () => {
+  const pointerFrame = usePointerFrame(applyMove);
+  const move = (event: React.PointerEvent) => {
+    if (activePointer.current !== null && activePointer.current !== event.pointerId) return;
+    const sample = { clientX: event.clientX, clientY: event.clientY };
+    const gesture = g.current?.t;
+    if (gesture === 'draw' || gesture === 'erase' || gesture === 'shape') applyMove(sample);
+    else pointerFrame.push(sample);
+  };
+
+  const finishPointer = (event: React.PointerEvent, cancelled = false) => {
+    if (activePointer.current !== event.pointerId) return;
     const s = g.current;
+    if (!cancelled && (s?.t === 'pan' || s?.t === 'move' || s?.t === 'resize')) {
+      pointerFrame.push({ clientX: event.clientX, clientY: event.clientY });
+    }
+    pointerFrame.flush();
+    activePointer.current = null;
     g.current = null;
     if (!s) return;
+    if (cancelled) {
+      if (s.t === 'draw') {
+        setPen(null);
+        update({ pen: null, cursor: null });
+      }
+      if (s.t === 'shape') setDraft(null);
+      if (s.t === 'draw' || s.t === 'move' || s.t === 'resize') history.resume();
+      return;
+    }
     if (s.t === 'draw') {
       if (s.pts.length >= 4) {
         const xs = s.pts.filter((_, i) => i % 2 === 0),
@@ -565,8 +633,7 @@ function Board({ board, user, inviteCode }: Props) {
       update({ pen: null });
       history.resume();
     } else if (s.t === 'shape') {
-      const d = draft ?? base(shape, s.x - 70, s.y - 50, 140, 100);
-      const l = d.w < 6 && d.h < 6 ? base(shape, s.x - 70, s.y - 50, 140, 100) : d;
+      const l = shapeAt(s, world(event), true);
       const id = nanoid();
       insert(id, l);
       update({ selection: [id] });
@@ -574,8 +641,8 @@ function Board({ board, user, inviteCode }: Props) {
       setTool('cursor');
     } else if (s.t === 'place') {
       const id = nanoid();
-      if (tool === 'text') insert(id, base('text', s.x, s.y, 120, 30, { text: '', fill: INK }));
-      else insert(id, base('note', s.x - 90, s.y - 70, 180, 140, { text: '', fill: '#f8e08a' }));
+      if (tool === 'text') insert(id, base('text', s.x, s.y, 260, 66, { text: '', fill: INK, textBox: true }));
+      else insert(id, base('note', s.x - 104, s.y - 76, 208, 152, { text: '', fill: '#f5e5ac' }));
       update({ selection: [id] });
       setEditing(id);
       setTool('cursor');
@@ -604,10 +671,10 @@ function Board({ board, user, inviteCode }: Props) {
           fill="none"
           stroke={color}
           strokeWidth={2 / cam.s}
-          strokeDasharray={mine ? `${6 / cam.s}` : undefined}
+          strokeDasharray={mine && !l.textBox ? `${6 / cam.s}` : undefined}
           rx={6}
         />
-        {mine && l.kind !== 'path' && l.kind !== 'text' && (
+        {mine && l.kind !== 'path' && (
           <rect
             x={l.x + l.w - hs / 2}
             y={l.y + l.h - hs / 2}
@@ -630,18 +697,18 @@ function Board({ board, user, inviteCode }: Props) {
           onClick={() => { setGoingHome(true); router.push('/dashboard'); }}
           disabled={goingHome}
           title="Back to dashboard"
+          aria-label="Back to dashboard"
         >
-          <span className="logo-mark">
-            <span />
-          </span>
           {goingHome ? (
             <span style={{ display: 'inline-block', width: 12, height: 12, border: '2px solid currentColor', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin .7s linear infinite' }} />
           ) : (
-            <Icon name="chevron" size={15} />
+            <ArrowLeft size={17} aria-hidden="true" />
           )}
+          <span className="board-home-label">Dashboard</span>
         </button>
         <div className="board-title">
           <input
+            aria-label="Board name"
             value={title}
             onChange={(e) => { setTitle(e.target.value); setTitleSaved(false); }}
             onBlur={saveTitle}
@@ -664,44 +731,23 @@ function Board({ board, user, inviteCode }: Props) {
           </button>
         </div>
       </header>
-      <aside className="tool-rail">
-        {tools.map((t) => (
-          <button
-            key={t.name}
-            className={tool === t.name ? 'active' : ''}
-            onClick={() => pick(t.name)}
-            data-tip={t.label}
-          >
-            <Icon name={t.name} size={21} />
-          </button>
-        ))}
-        <button onClick={() => addWidget('counter')} data-tip="Add counter">
-          <Icon name="plus" size={21} />
-        </button>
-        <button onClick={() => addWidget('youtube')} data-tip="Add YouTube">
-          <Icon name="video" size={21} />
-        </button>
-        <button onClick={() => addWidget('call')} data-tip="Add video call">
-          <Video size={21} aria-hidden="true" />
-        </button>
-        <button onClick={() => addWidget('notes')} data-tip="Add notes">
-          <NotebookPen size={21} aria-hidden="true" />
-        </button>
-        <AddPdfButton
+      <BoardToolbar
+        tool={tool}
+        shape={shape}
+        shapeColor={tool === 'shapes' ? shapeColor : selectedShape ? selectedShape.shapeColor ?? 'blue' : null}
+        focusTapeOpen={player}
+        onPick={pick}
+        onShape={setShape}
+        onShapeColor={chooseShapeColor}
+        onImage={() => imageInput.current?.click()}
+        onWidget={addWidget}
+        pdfButton={<AddPdfButton
           canvasRef={ref}
           camera={{ x: cam.x, y: cam.y, scale: cam.s }}
           boardId={board.id}
           userId={user.id}
-        />
-        <span className="rail-divider" />
-        <button
-          onClick={() => pick('eraser')}
-          className={tool === 'eraser' ? 'active' : ''}
-          data-tip="Eraser"
-        >
-          <Icon name="eraser" size={21} />
-        </button>
-      </aside>
+        />}
+      />
       <main
         className="canvas"
         ref={ref}
@@ -712,13 +758,21 @@ function Board({ board, user, inviteCode }: Props) {
         }}
         onPointerDown={down}
         onPointerMove={move}
-        onPointerUp={up}
-        onPointerLeave={() => update({ cursor: null })}
+        onPointerUp={finishPointer}
+        onPointerCancel={(event) => finishPointer(event, true)}
+        onLostPointerCapture={(event) => finishPointer(event, true)}
+        onPointerLeave={() => {
+          if (activePointer.current === null) {
+            pointerFrame.cancel();
+            update({ cursor: null });
+          }
+        }}
         onDoubleClick={edit}
         onDragOver={media.onDragOver}
         onDragLeave={media.onDragLeave}
         onDrop={(event) => void media.onDrop(event)}
       >
+        <div ref={textMeasureRef} className="board-text-type board-text-measure" aria-hidden="true" />
         <input
           ref={imageInput}
           type="file"
@@ -761,7 +815,9 @@ function Board({ board, user, inviteCode }: Props) {
           }}
         >
           <g transform={`translate(${cam.x} ${cam.y}) scale(${cam.s})`}>
-            {items.map((l) => renderLayer(l, editing))}
+            {items.map((l) => (
+              <g key={l.id} className="board-layer-enter">{renderLayer(l, editing)}</g>
+            ))}
             {draft && renderLayer({ ...draft, id: 'draft' })}
             {pen && <path d={pathD(pen)} fill="#24231f" />}
             {others.map(
@@ -798,13 +854,17 @@ function Board({ board, user, inviteCode }: Props) {
                 def={def}
                 scale={cam.s}
                 color={me.color}
+                stackOrder={widgetStack.get(w.id) ?? 0}
                 focused={focusedWidget === w.id}
                 onFocus={() => setFocusedWidget(w.id)}
                 gesture={gesture}
                 patch={(p) => patchWidget(w.id, p)}
                 updateData={(p) => updateWidgetData(w.id, p)}
                 duplicate={() => duplicateWidget(w)}
-                remove={() => removeWidget(w.id)}
+                remove={() => {
+                  removeWidget(w.id);
+                  showRemoval([{ ...w, h: w.isCollapsed ? 36 : w.h }]);
+                }}
               />
             );
           })}
@@ -835,20 +895,17 @@ function Board({ board, user, inviteCode }: Props) {
             const l = items.find((i) => i.id === editing);
             if (!l) return null;
             const k = cam.s;
-            const isShape = l.kind !== 'text' && l.kind !== 'note';
-            const fs = (l.kind === 'text' ? 24 : l.kind === 'note' ? 17 : 18) * k;
-            const lh = fs * (l.kind === 'text' ? 1.25 : 1.3);
+            const isText = l.kind === 'text';
+            const isNote = l.kind === 'note';
+            const isShape = isBoardShape(l.kind);
+            const textWidth = Math.max(textMinWidth, l.w);
+            const fs = 18 * k;
+            const lh = fs * 1.3;
             const n = lineCount(l.text);
             let left = l.x * k + cam.x,
               top = l.y * k + cam.y;
-            let width = (l.kind === 'text' ? Math.max(l.w, 160) : l.w) * k;
-            let height = lh * n + 2;
-            if (l.kind === 'note') {
-              left += 14 * k;
-              top += 14 * k;
-              width -= 28 * k;
-              height = (l.h - 28) * k;
-            }
+            let width = l.w * k;
+            const height = lh * n + 2;
             if (isShape) {
               left += l.w * k * 0.12;
               width = l.w * k * 0.76;
@@ -857,22 +914,26 @@ function Board({ board, user, inviteCode }: Props) {
             return (
               <textarea
                 autoFocus
+                aria-label={isText ? 'Edit text box' : isNote ? 'Edit sticky note' : 'Edit canvas text'}
+                className={isText ? 'board-text-type board-text-editor' : isNote ? 'board-sticky-text board-sticky-editor' : undefined}
+                placeholder={isText ? 'Type your text…' : isNote ? 'Write a note…' : undefined}
                 value={l.text ?? ''}
                 onFocus={() => history.pause()}
-                onBlur={() => {
+                onBlur={(event) => {
                   history.resume();
                   setEditing(null);
-                  if (l.kind === 'text' && !(l.text ?? '').trim()) remove([l.id]);
+                  if (isText && !event.currentTarget.value.trim()) remove([l.id]);
                 }}
                 onChange={(e) => {
                   const v = e.target.value;
                   patch(
                     l.id,
-                    l.kind === 'text'
+                    isText
                       ? {
                           text: v,
-                          w: Math.max(...v.split('\n').map((s) => s.length), 1) * 13,
-                          h: 30 * lineCount(v),
+                          w: textWidth,
+                          h: Math.max(l.h, measureTextHeight(textWidth, v)),
+                          textBox: true,
                         }
                       : { text: v },
                   );
@@ -884,7 +945,19 @@ function Board({ board, user, inviteCode }: Props) {
                 onPointerDown={(e) => e.stopPropagation()}
                 onPointerMove={(e) => e.stopPropagation()}
                 onDoubleClick={(e) => e.stopPropagation()}
-                style={{
+                style={isText ? {
+                  left,
+                  top,
+                  width: textWidth,
+                  height: Math.max(textMinHeight, l.h),
+                  transform: `scale(${k})`,
+                } : isNote ? {
+                  left,
+                  top,
+                  width: l.w,
+                  height: l.h,
+                  transform: `scale(${k})`,
+                } : {
                   position: 'absolute',
                   left,
                   top,
@@ -908,112 +981,22 @@ function Board({ board, user, inviteCode }: Props) {
               />
             );
           })()}
-        {tool === 'shapes' && (
-          <div
-            onPointerDown={(e) => e.stopPropagation()}
-            style={{
-              position: 'fixed',
-              left: 92,
-              top: '50%',
-              transform: 'translateY(-50%)',
-              zIndex: 20,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 6,
-              padding: 8,
-              background: 'var(--paper)',
-              border: '1.5px solid var(--ink)',
-              borderRadius: 16,
-              boxShadow: '0 8px 20px rgba(0,0,0,.12)',
-            }}
-          >
-            {(['rect', 'triangle', 'ellipse', 'cylinder'] as const).map((s) => (
-              <button
-                key={s}
-                title={{ rect: 'Rectangle', triangle: 'Triangle', ellipse: 'Ellipse', cylinder: 'Cylinder' }[s]}
-                onClick={() => setShape(s)}
-                style={{
-                  width: 40,
-                  height: 40,
-                  display: 'grid',
-                  placeItems: 'center',
-                  borderRadius: 10,
-                  border: 0,
-                  background: shape === s ? 'var(--lav)' : 'transparent',
-                  color: BLUE,
-                }}
-              >
-                <svg
-                  width="24"
-                  height="24"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinejoin="round"
-                >
-                  {s === 'rect' && <rect x="4" y="6" width="16" height="12" rx="2" />}
-                  {s === 'triangle' && <path d="M12 4 21 19H3Z" />}
-                  {s === 'ellipse' && <ellipse cx="12" cy="12" rx="9" ry="6" />}
-                  {s === 'cylinder' && (
-                    <>
-                      <ellipse cx="12" cy="6" rx="7" ry="3" />
-                      <path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6" />
-                    </>
-                  )}
-                </svg>
-              </button>
-            ))}
-          </div>
-        )}
-        {tool === 'image' && (
-          <div
-            onPointerDown={(e) => e.stopPropagation()}
-            style={{
-              position: 'fixed',
-              left: 92,
-              top: '50%',
-              transform: 'translateY(-50%)',
-              zIndex: 20,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 6,
-              padding: 8,
-              background: 'var(--paper)',
-              border: '1.5px solid var(--ink)',
-              borderRadius: 16,
-              boxShadow: '0 8px 20px rgba(0,0,0,.12)',
-            }}
-          >
-            <button type="button" className="canvas-upload-image" onClick={() => imageInput.current?.click()}>
-              <ImagePlus size={18} aria-hidden="true" /> Upload image
-            </button>
-            {Object.values(WIDGETS).map((d) => (
-              <button
-                key={d.type}
-                onClick={() => addWidget(d.type)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  padding: '8px 12px',
-                  border: 0,
-                  borderRadius: 10,
-                  background: 'transparent',
-                  cursor: 'pointer',
-                  font: '500 14px DM Sans, sans-serif',
-                }}
-              >
-                <span style={{ fontSize: 18 }}>{d.icon}</span> {d.name}
-              </button>
-            ))}
-          </div>
+        {!!removalMarks.length && (
+          <svg className="board-removal-overlay" aria-hidden="true">
+            <g transform={`translate(${cam.x} ${cam.y}) scale(${cam.s})`}>
+              {removalMarks.map(({ id, x, y, w, h }) => (
+                <rect key={id} className="board-removal-mark" x={x} y={y} width={Math.max(4, w)}
+                  height={Math.max(4, h)} rx={5} vectorEffect="non-scaling-stroke"
+                  onAnimationEnd={() => setRemovalMarks((current) => current.filter((mark) => mark.id !== id))} />
+              ))}
+            </g>
+          </svg>
         )}
         {player && (
           <div className="retro-player">
             <div className="player-head">
               <span>FOCUS TAPE 01</span>
-              <button onClick={() => setPlayer(false)}>×</button>
+              <button type="button" aria-label="Close focus tape" onClick={() => setPlayer(false)}>×</button>
             </div>
             <div className="cassette-art">
               <div className="tape-reel">
@@ -1083,7 +1066,7 @@ function Board({ board, user, inviteCode }: Props) {
         </button>
       </div>
       <div className="board-hint">
-        <span>TIP</span> {HINTS[tool] ?? HINTS.cursor}
+        {HINTS[tool] ?? HINTS.cursor}
       </div>
     </div>
   );

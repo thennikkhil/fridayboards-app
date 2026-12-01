@@ -48,11 +48,13 @@ export function AddPdfButton({
         type="button"
         title="Add PDF"
         aria-label="Add PDF"
-        data-tip={isUploading ? "Uploading PDF…" : "Add PDF"}
+        className="board-tool"
+        aria-busy={isUploading}
         disabled={isUploading}
         onClick={() => inputRef.current?.click()}
       >
-        <FileText size={21} />
+        <FileText size={17} aria-hidden="true" />
+        <span className="board-tool-label">{isUploading ? "Uploading…" : "PDF"}</span>
       </button>
       <input
         ref={inputRef}

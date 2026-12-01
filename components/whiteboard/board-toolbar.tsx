@@ -1,0 +1,121 @@
+"use client"
+
+import { useState, type ReactNode } from "react"
+import {
+  Cylinder, Ellipse, Eraser, Hash, Headphones, ImagePlus, MousePointer2, NotebookPen,
+  PanelLeft, PenLine, Play, RectangleHorizontal, Shapes, StickyNote, Triangle, Type, Video,
+} from "lucide-react"
+import type { IconName } from "../ui-kit"
+import { SHAPE_COLORS, type BoardShape, type ShapeColor } from "@/lib/board-shapes"
+
+const drawTools = [
+  { id: "cursor", label: "Select", key: "V", icon: MousePointer2 },
+  { id: "pen", label: "Draw", key: "P", icon: PenLine },
+  { id: "shapes", label: "Shapes", key: "R", icon: Shapes },
+  { id: "eraser", label: "Eraser", key: "E", icon: Eraser },
+] as const
+
+const shapes = [
+  { id: "rect", label: "Rectangle", icon: RectangleHorizontal },
+  { id: "triangle", label: "Triangle", icon: Triangle },
+  { id: "ellipse", label: "Ellipse", icon: Ellipse },
+  { id: "cylinder", label: "Cylinder", icon: Cylinder },
+] as const
+
+export function BoardToolbar({ tool, shape, shapeColor, focusTapeOpen, pdfButton, onPick, onShape, onShapeColor, onImage, onWidget }: {
+  tool: IconName
+  shape: BoardShape
+  shapeColor: ShapeColor | null
+  focusTapeOpen: boolean
+  pdfButton: ReactNode
+  onPick: (tool: IconName) => void
+  onShape: (shape: BoardShape) => void
+  onShapeColor: (color: ShapeColor) => void
+  onImage: () => void
+  onWidget: (type: string) => void
+}) {
+  const [compact, setCompact] = useState<boolean | null>(null)
+
+  return (
+    <aside className="board-toolbar" aria-label="Board tools" data-layout={compact === null ? "auto" : compact ? "compact" : "expanded"}>
+      <header className="board-toolbar-header">
+        <span className="board-tool-label">Board tools</span>
+        <button
+          type="button"
+          aria-label="Toggle toolbar labels"
+          title="Toggle toolbar labels"
+          onClick={() => setCompact((previous) => !(previous ?? window.matchMedia("(max-width: 760px)").matches))}
+        >
+          <PanelLeft size={16} aria-hidden="true" />
+        </button>
+      </header>
+      <div className="board-toolbar-scroll">
+        <div className="board-tool-group" data-tone="draw" role="group" aria-label="Draw and edit">
+          <h2>Draw &amp; edit</h2>
+          {drawTools.map(({ id, label, key, icon: ToolIcon }) => (
+            <div key={id}>
+              <button className="board-tool" type="button" title={`${label} (${key})`} aria-label={label}
+                aria-pressed={tool === id} onClick={() => onPick(id)}>
+                <ToolIcon size={17} aria-hidden="true" />
+                <span className="board-tool-label">{label}</span>
+                <kbd aria-hidden="true">{key}</kbd>
+              </button>
+              {id === "shapes" && tool === "shapes" && (
+                <div className="board-shape-picker" role="group" aria-label="Shape type">
+                  {shapes.map(({ id, label, icon: ShapeIcon }) => (
+                    <button key={id} type="button" aria-pressed={id === shape} title={label} aria-label={label} onClick={() => onShape(id)}>
+                      <ShapeIcon size={16} aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              )}
+              {id === "shapes" && shapeColor && (
+                <div className="board-shape-colors" role="group" aria-label="Shape color">
+                  {(Object.entries(SHAPE_COLORS) as [ShapeColor, (typeof SHAPE_COLORS)[ShapeColor]][]).map(([color, swatch]) => (
+                    <button key={color} type="button" aria-pressed={color === shapeColor} title={swatch.label}
+                      aria-label={swatch.label} onClick={() => onShapeColor(color)}>
+                      <span aria-hidden="true" style={{ backgroundColor: swatch.fill === "none" ? "transparent" : swatch.fill, borderColor: swatch.stroke }} />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+
+        <div className="board-tool-group" data-tone="content" role="group" aria-label="Add content">
+          <h2>Add content</h2>
+          <button type="button" className="board-tool" title="Text (T)" aria-label="Text" aria-pressed={tool === "text"} onClick={() => onPick("text")}>
+            <Type size={17} aria-hidden="true" /> <span className="board-tool-label">Text</span> <kbd aria-hidden="true">T</kbd>
+          </button>
+          <button type="button" className="board-tool" title="Sticky note (N)" aria-label="Sticky note" aria-pressed={tool === "link"} onClick={() => onPick("link")}>
+            <StickyNote size={17} aria-hidden="true" /> <span className="board-tool-label">Sticky note</span> <kbd aria-hidden="true">N</kbd>
+          </button>
+          <button type="button" className="board-tool" title="Upload image" aria-label="Upload image" onClick={onImage}>
+            <ImagePlus size={17} aria-hidden="true" /> <span className="board-tool-label">Image</span>
+          </button>
+          {pdfButton}
+          {[
+            { type: "notes", label: "Notes", icon: NotebookPen },
+            { type: "youtube", label: "YouTube", icon: Play },
+            { type: "counter", label: "Counter", icon: Hash },
+          ].map(({ type, label, icon: ToolIcon }) => (
+            <button key={type} type="button" className="board-tool" title={`Add ${label}`} aria-label={`Add ${label}`} onClick={() => onWidget(type)}>
+              <ToolIcon size={17} aria-hidden="true" /> <span className="board-tool-label">{label}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="board-tool-group" data-tone="session" role="group" aria-label="Session tools">
+          <h2>Session</h2>
+          <button type="button" className="board-tool" title="Add video call" aria-label="Add video call" onClick={() => onWidget("call")}>
+            <Video size={17} aria-hidden="true" /> <span className="board-tool-label">Video call</span>
+          </button>
+          <button type="button" className="board-tool" title="Focus tape" aria-label="Focus tape" aria-pressed={focusTapeOpen} onClick={() => onPick("music")}>
+            <Headphones size={17} aria-hidden="true" /> <span className="board-tool-label">Focus tape</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+  )
+}
