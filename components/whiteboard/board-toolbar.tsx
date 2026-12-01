@@ -2,8 +2,8 @@
 
 import { useState, type ReactNode } from "react"
 import {
-  Cylinder, Ellipse, Eraser, Hash, Headphones, ImagePlus, MousePointer2, NotebookPen,
-  PanelLeft, Pencil, PenLine, PenTool, Play, RectangleHorizontal, Shapes, StickyNote, Triangle, Type, Video,
+  Cylinder, Ellipse, Eraser, Headphones, ImagePlus, MousePointer2, NotebookPen,
+  PanelLeft, Pencil, PenLine, PenTool, Play, RectangleHorizontal, Shapes, StickyNote, Timer, Triangle, Type, Video,
 } from "lucide-react"
 import type { IconName } from "../ui-kit"
 import { SHAPE_COLORS, type BoardShape, type ShapeColor } from "@/lib/board-shapes"
@@ -138,7 +138,7 @@ export function BoardToolbar({ tool, drawing, shape, shapeColor, focusTapeOpen, 
           {[
             { type: "notes", label: "Notes", icon: NotebookPen },
             { type: "youtube", label: "YouTube", icon: Play },
-            { type: "counter", label: "Counter", icon: Hash },
+            { type: "timer", label: "Timer", icon: Timer },
           ].map(({ type, label, icon: ToolIcon }) => (
             <button key={type} type="button" className="board-tool" title={`Add ${label}`} aria-label={`Add ${label}`} onClick={() => onWidget(type)}>
               <ToolIcon size={17} aria-hidden="true" /> <span className="board-tool-label">{label}</span>

@@ -1,6 +1,8 @@
 import dynamic from 'next/dynamic'
 import type { ComponentType } from 'react'
-import { FileText, Hash, NotebookPen, Play, Video, type LucideIcon } from 'lucide-react'
+import { FileText, Hash, NotebookPen, Play, Timer, Video, type LucideIcon } from 'lucide-react'
+import { DEFAULT_BOARD_TIMER } from '@/lib/board-timer'
+import { BoardTimer } from './board-timer'
 import { Counter } from './counter'
 import { YouTube } from "./youtube"
 
@@ -53,6 +55,15 @@ export type WSnap = {
 }
 
 export const WIDGETS: Record<string, WidgetDef> = {
+  timer: {
+    type: 'timer',
+    name: 'Timer',
+    icon: Timer,
+    defaultSize: { w: 340, h: 300 },
+    minSize: { w: 270, h: 240 },
+    initialData: () => ({ timer: { ...DEFAULT_BOARD_TIMER } }),
+    Component: BoardTimer,
+  },
   counter: {
     type: 'counter',
     name: 'Sticky counter',
