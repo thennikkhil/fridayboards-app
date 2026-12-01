@@ -1,7 +1,9 @@
 import { notFound, redirect } from "next/navigation"
 import { connectDb } from "@/lib/db"
 import { Board } from "@/lib/models"
-import { getMemberWorkspace, getUser } from "@/lib/session"
+import { getBoardWorkspace } from "@/lib/db/access"
+import { getUser } from "@/lib/session"
+import type { BoardDoc } from "@/lib/models/types"
 import { Whiteboard } from "@/components/whiteboard"
 
 export const dynamic = "force-dynamic"
@@ -11,15 +13,15 @@ export default async function BoardPage({ params }: { params: Promise<{ boardId:
   const user = await getUser()
   if (!user) redirect(`/auth?next=/board/${boardId}`)
   await connectDb()
-  const board = await Board.findOne({ _id: boardId, deletedAt: null }).lean<any>().catch(() => null)
+  const board = await Board.findOne({ _id: boardId, deletedAt: null }).lean<BoardDoc>().catch(() => null)
   if (!board) notFound()
-  const ws = await getMemberWorkspace(user.id, board.workspaceId)
+  const ws = await getBoardWorkspace(user.id, board)
   if (!ws) redirect("/dashboard")
   return (
     <Whiteboard
       board={{ id: boardId, title: board.title }}
       user={{ id: user.id, name: user.name }}
-      inviteCode={ws.inviteCode}
+      canShare={board.ownerId === user.id || ws.ownerId === user.id}
     />
   )
 }

@@ -1,6 +1,8 @@
 import { connectDb } from "@/lib/db"
+import { getBoardWorkspace } from "@/lib/db/access"
 import { Board } from "@/lib/models"
-import { getUser, isMember } from "@/lib/session"
+import type { BoardDoc } from "@/lib/models/types"
+import { getUser } from "@/lib/session"
 
 export async function GET(_request: Request, { params }: { params: Promise<{ boardId: string }> }) {
   const { boardId } = await params
@@ -10,9 +12,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ boa
 
   await connectDb()
   const board = await Board.findOne({ _id: boardId, deletedAt: null })
-    .select("+thumbnailData")
-    .lean<{ workspaceId: string; thumbnailData?: string }>()
-  if (!board?.thumbnailData || !(await isMember(user.id, board.workspaceId))) {
+    .select("workspaceId collaboratorIds +thumbnailData")
+    .lean<Pick<BoardDoc, "workspaceId" | "collaboratorIds"> & { thumbnailData?: string }>()
+  if (!board?.thumbnailData || !(await getBoardWorkspace(user.id, board))) {
     return new Response(null, { status: 404, headers })
   }
 

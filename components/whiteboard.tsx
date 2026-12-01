@@ -19,6 +19,7 @@ import { nanoid } from 'nanoid';
 import { ArrowLeft, Focus } from 'lucide-react';
 import { toast } from 'sonner';
 import { renameBoard } from '@/app/actions';
+import { BoardShare } from './board-share';
 import type { Layer, WidgetLayer } from '@/lib/liveblocks-types';
 import { isFromWidgetBody } from '@/lib/utils/widget-events';
 import { usePointerFrame } from '@/lib/utils/use-pointer-frame';
@@ -37,7 +38,7 @@ import { ResizeHandles } from './whiteboard/resize-handles';
 type Props = {
   board: { id: string; title: string };
   user: { id: string; name: string };
-  inviteCode: string;
+  canShare: boolean;
 };
 import { CanvasLayer, INK, lineCount, pathD, renderLayer, type Item } from './whiteboard/render-layer';
 
@@ -122,7 +123,7 @@ const textMinWidth = 120;
 const textMinHeight = 46;
 type RemovalMark = Pick<Item, 'id' | 'x' | 'y' | 'w' | 'h'>;
 
-function Board({ board, user, inviteCode }: Props) {
+function Board({ board, user, canShare }: Props) {
   const router = useRouter();
   const go = (_: string) => router.push('/dashboard');
   const [, startT] = useTransition();
@@ -133,7 +134,6 @@ function Board({ board, user, inviteCode }: Props) {
   const [shapeColor, setShapeColor] = useState<ShapeColor>('lavender');
   const [drawing, setDrawing] = useState(DEFAULT_DRAWING_STYLE);
   const [editing, setEditing] = useState<string | null>(null);
-  const [shared, setShared] = useState(false);
   const [title, setTitle] = useState(board.title);
   const [cam, setCam] = useState(canvasOrigin);
   const [removalMarks, setRemovalMarks] = useState<RemovalMark[]>([]);
@@ -363,16 +363,6 @@ function Board({ board, user, inviteCode }: Props) {
           toast.error("Couldn't save the board title. Please try again.");
         }
       });
-  };
-  const share = async () => {
-    try {
-      if (!navigator.clipboard) throw new Error('Clipboard access is unavailable');
-      await navigator.clipboard.writeText(`${location.origin}/join/${inviteCode}?board=${board.id}`);
-      setShared(true);
-      setTimeout(() => setShared(false), 2000);
-    } catch {
-      toast.error("Couldn't copy the board link. Check your browser's clipboard permissions and try again.");
-    }
   };
   const world = (e: { clientX: number; clientY: number }) => {
     const r = ref.current!.getBoundingClientRect();
@@ -774,10 +764,7 @@ function Board({ board, user, inviteCode }: Props) {
             ))}
           </div>
           <span>{people.length} here</span>
-          <button className={shared ? 'shared' : ''} onClick={share}>
-            <Icon name={shared ? 'check' : 'share'} size={17} />
-            {shared ? 'Link copied' : 'Share'}
-          </button>
+          {canShare && <BoardShare key={board.id} boardId={board.id} />}
         </div>
       </header>
       <BoardToolbar

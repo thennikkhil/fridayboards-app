@@ -589,6 +589,24 @@ body:has(.profile-dialog[open]) { overflow:hidden; }
 .board-rename-dialog :is(button, input):focus-visible { outline: 2px solid #796299; outline-offset: 2px; }
 .board-rename-dialog [role="alert"] { margin-top: 8px; color: #a1372c; font-size: 13px; }
 
+.board-share-dialog { width: min(420px, calc(100% - 32px)); border: 1px solid #ddd6ca; }
+.board-share-dialog > section { padding: 20px; }
+.board-share-dialog h2 { margin: 0 0 8px; font: 600 23px/1.15 'Fraunces', serif; }
+.board-share-dialog p { margin: 0 0 14px; color: #625d53; font-size: 13px; }
+.board-share-dialog input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 11px;
+  border: 1px solid #d7d0c5;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 13px;
+}
+.board-share-dialog [role="status"] { margin: 10px 0 0; }
+.board-share-dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.board-share-dialog :is(button, input):focus-visible { outline: 2px solid #796299; outline-offset: 2px; }
+
 .canvas-position {
   position: fixed;
   z-index: 25;

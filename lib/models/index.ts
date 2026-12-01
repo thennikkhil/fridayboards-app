@@ -28,6 +28,8 @@ const boardSchema = new Schema(
     template: { type: String, default: "Blank canvas" },
     thumbnailData: { type: String, select: false },
     thumbnailVersion: String,
+    inviteCode: { type: String, select: false },
+    collaboratorIds: { type: [String], default: undefined },
     deletedAt: Date,
   },
   opts,
@@ -35,9 +37,11 @@ const boardSchema = new Schema(
 boardSchema.index({ workspaceId: 1, updatedAt: -1 })
 boardSchema.index({ title: "text" })
 boardSchema.index({ deletedAt: 1 })
+boardSchema.index({ inviteCode: 1 }, { unique: true, sparse: true })
+boardSchema.index({ collaboratorIds: 1, updatedAt: -1 })
 
 // Next.js reloads this module when the schema changes, but Mongoose keeps its compiled models.
-if (models.Board && !models.Board.schema.path("deletedAt")) {
+if (models.Board && (!models.Board.schema.path("deletedAt") || !models.Board.schema.path("collaboratorIds"))) {
   mongoose.deleteModel("Board")
 }
 

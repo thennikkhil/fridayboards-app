@@ -1,8 +1,8 @@
 import { headers, cookies } from "next/headers"
 import { redirect } from "next/navigation"
-import { nanoid } from "nanoid"
 import { auth } from "./auth"
 import { connectDb } from "./db"
+import { newWorkspaceInviteCode } from "./invite-codes"
 import { Workspace, Membership } from "./models"
 import type { MembershipDoc, WorkspaceDoc } from "./models/types"
 
@@ -19,7 +19,7 @@ export async function requireUser() {
 
 export async function createWorkspaceFor(userId: string, name: string) {
   await connectDb()
-  const ws = await Workspace.create({ name, ownerId: userId, inviteCode: nanoid(10) })
+  const ws = await Workspace.create({ name, ownerId: userId, inviteCode: newWorkspaceInviteCode() })
   await Membership.create({ workspaceId: String(ws._id), userId, role: "owner" })
   return ws
 }

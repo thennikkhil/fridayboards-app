@@ -20,6 +20,7 @@ export type BoardCard = {
   people: string[]
   favorite: boolean
   owned: boolean
+  manageable: boolean
   thumbnailUrl?: string
 }
 export type DashData = {
@@ -666,7 +667,7 @@ export function Dashboard({ data }: { data: DashData }) {
                         >
                           <Pencil size={16} aria-hidden="true" /> Rename
                         </button>
-                        {(board.owned || data.current.owned) && (
+                        {board.manageable && (
                           <div className="card-action-divider">
                             <button
                               type="button"
