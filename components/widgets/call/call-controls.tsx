@@ -92,9 +92,9 @@ export function CallControls() {
     setPanel(null)
   }
 
-  async function sendReaction(effect: CallReaction) {
-    if (!connected || performance.now() - lastSentAt.current < 500) return
-    lastSentAt.current = performance.now()
+  async function sendReaction(effect: CallReaction, eventTime: number) {
+    if (!connected || eventTime - lastSentAt.current < 500) return
+    lastSentAt.current = eventTime
     closePanel()
     try {
       await localParticipant.publishData(new TextEncoder().encode(effect.id), {
@@ -243,7 +243,7 @@ export function CallControls() {
                   aria-label={effect.label}
                   title={effect.label}
                   disabled={!connected}
-                  onClick={() => void sendReaction(effect)}
+                  onClick={(event) => void sendReaction(effect, event.timeStamp)}
                 >
                   {effect.emoji}
                 </button>

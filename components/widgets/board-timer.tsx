@@ -44,8 +44,6 @@ export function BoardTimer({ data, updateData }: WidgetProps) {
   useEffect(() => {
     if (startedAt === null) return
     const deadline = duration === null ? Infinity : startedAt + duration * 1000 - elapsedMs
-    setNow(Date.now())
-    if (Date.now() >= deadline) return
     const tick = window.setInterval(() => {
       const time = Date.now()
       setNow(time)

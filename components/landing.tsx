@@ -144,7 +144,7 @@ export function Landing() {
             <h2>
               Everything you need.
               <br />
-              <em>Nothing you don't.</em>
+              <em>Nothing you don’t.</em>
             </h2>
           </div>
           <div className="feature-grid">

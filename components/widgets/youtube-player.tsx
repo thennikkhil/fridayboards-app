@@ -1,5 +1,6 @@
 "use client"
 
+import { useLatest } from "@/lib/utils/use-latest"
 import { useEffect, useRef, useState } from "react"
 import { ArrowLeftRight, ExternalLink, LoaderCircle, Play } from "lucide-react"
 import type { WidgetProps } from "./registry"
@@ -98,8 +99,7 @@ export function YouTubePlayer({
   const playerRef = useRef<Player | null>(null)
   const firstSync = useRef(true)
   const quietUntil = useRef(0)
-  const refs = useRef({ updateData, playback })
-  refs.current = { updateData, playback }
+  const refs = useLatest({ updateData, playback })
 
   useEffect(() => {
     const container = box.current
@@ -173,7 +173,7 @@ export function YouTubePlayer({
       }
       container.replaceChildren()
     }
-  }, [attempt, clientId, videoId])
+  }, [attempt, clientId, videoId, refs])
 
   useEffect(() => {
     const player = playerRef.current
@@ -221,7 +221,7 @@ export function YouTubePlayer({
       }
     }, 1000)
     return () => window.clearInterval(timer)
-  }, [ready, clientId])
+  }, [ready, clientId, refs])
 
   const watchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`
 

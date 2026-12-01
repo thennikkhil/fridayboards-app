@@ -1,5 +1,6 @@
 "use client"
 
+import Image from "next/image"
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { ArrowLeft, Link2, LoaderCircle, Play, Search, X } from "lucide-react"
 import { nanoid } from "nanoid"
@@ -220,7 +221,14 @@ export function YouTube({ data, updateData }: WidgetProps) {
                       >
                         <span className="board-youtube-thumb">
                           {thumb ? (
-                            <img src={thumb} alt="" width={96} height={54} loading="lazy" />
+                            <Image
+                              unoptimized
+                              src={thumb}
+                              alt=""
+                              width={96}
+                              height={54}
+                              loading="lazy"
+                            />
                           ) : (
                             <Play size={18} aria-hidden="true" />
                           )}

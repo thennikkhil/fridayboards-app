@@ -175,7 +175,7 @@ export function Auth({ nextPath }: { nextPath: string }) {
         <div className="student-card">
           <span className="av a2">A</span>
           <div>
-            <b>"Finally, a tool my brain likes."</b>
+            <b>“Finally, a tool my brain likes.”</b>
             <small>— Aria, design student</small>
           </div>
         </div>

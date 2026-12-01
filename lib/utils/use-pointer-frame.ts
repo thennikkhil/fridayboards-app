@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react"
+import { useLatest } from "@/lib/utils/use-latest"
+import { useEffect, useState } from "react"
 
 export function usePointerFrame<T>(apply: (sample: T) => void) {
-  const applyRef = useRef(apply)
-  applyRef.current = apply
+  const applyRef = useLatest(apply)
   const [queue] = useState(() => {
     let frame: number | null = null
     let latest: T | undefined

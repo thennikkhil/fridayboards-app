@@ -271,7 +271,7 @@ export function Dashboard({ data }: { data: DashData }) {
               <DashboardGreeting name={data.user.name} />
               <div className="daily-note">
                 <b>tiny reminder</b>
-                <p>You don't need to have it all figured out.</p>
+                <p>You don’t need to have it all figured out.</p>
                 <span>— your board</span>
               </div>
             </section>

@@ -24,7 +24,9 @@ async function setupAuth() {
   })
   vi.stubEnv("RESEND_API_KEY", "test-only")
   vi.stubEnv("EMAIL_FROM", "boards@example.test")
-  const send = vi.fn(async (_url: string, _options: RequestInit) => Response.json({ id: "test" }))
+  const send = vi.fn<(url: string, options: RequestInit) => Promise<Response>>(async () =>
+    Response.json({ id: "test" }),
+  )
   vi.stubGlobal("fetch", send)
   const post = (path: string, body: object) =>
     server.handler(

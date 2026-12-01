@@ -1,3 +1,4 @@
+import Image from "next/image"
 import { ArrowRight, Film, Hourglass, Star } from "lucide-react"
 import type { BoardCard } from "../dashboard"
 export function BoardPreviewCard({
@@ -70,7 +71,14 @@ export function BoardPreviewCard({
           </>
         )}
         {board.thumbnailUrl && (
-          <img className="board-thumbnail-image" src={board.thumbnailUrl} alt="" loading="lazy" />
+          <Image
+            unoptimized
+            fill
+            className="board-thumbnail-image"
+            src={board.thumbnailUrl}
+            alt=""
+            loading="lazy"
+          />
         )}
         {opening && (
           <span className="board-thumbnail-loading">

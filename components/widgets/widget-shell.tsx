@@ -1,4 +1,5 @@
 "use client"
+import { useLatest } from "@/lib/utils/use-latest"
 import { useEffect, useRef, useState, type CSSProperties } from "react"
 import { ChevronDown, ChevronUp, Copy, GripVertical, Lock, LockOpen, Trash2 } from "lucide-react"
 import {
@@ -55,14 +56,13 @@ export function WidgetShell({
   const [busy, setBusy] = useState(false)
   const body = useRef<HTMLDivElement>(null)
   const drag = useRef<WidgetGesture | null>(null)
-  const gestureRef = useRef(gesture)
-  gestureRef.current = gesture
+  const gestureRef = useLatest(gesture)
 
   useEffect(
     () => () => {
       if (drag.current) gestureRef.current(false)
     },
-    [],
+    [gestureRef],
   )
 
   useEffect(() => {
@@ -120,7 +120,7 @@ export function WidgetShell({
     drag.current = null
     setBusy(false)
     gestureRef.current(false)
-  }, [pointerFrame, w.isCollapsed, w.isLocked])
+  }, [gestureRef, pointerFrame, w.isCollapsed, w.isLocked])
   const move = (e: React.PointerEvent) => {
     if (drag.current?.pointerId !== e.pointerId) return
     e.stopPropagation()

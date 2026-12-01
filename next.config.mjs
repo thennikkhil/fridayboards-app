@@ -1,1 +1,3 @@
-export default { serverExternalPackages: ["mongoose", "mongodb"] }
+const config = { serverExternalPackages: ["mongoose", "mongodb"] }
+
+export default config

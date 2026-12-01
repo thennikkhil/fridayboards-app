@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useRef, useState, type DragEvent, type RefObject } from "react"
+import { useLatest } from "@/lib/utils/use-latest"
+import { useEffect, useState, type DragEvent, type RefObject } from "react"
 import { toast } from "sonner"
 import { BOARD_FILE_EXTENSIONS, isBoardImage, MAX_IMAGE_BYTES } from "@/lib/board-file-types"
 import { isFromWidgetBody } from "@/lib/utils/widget-events"
@@ -166,8 +167,7 @@ export function useCanvasMedia({
     })
   }
 
-  const pasteRef = useRef(addImages)
-  pasteRef.current = addImages
+  const pasteRef = useLatest(addImages)
 
   useEffect(() => {
     function paste(event: ClipboardEvent) {
@@ -195,7 +195,7 @@ export function useCanvasMedia({
     }
     window.addEventListener("paste", paste)
     return () => window.removeEventListener("paste", paste)
-  }, [])
+  }, [pasteRef])
 
   function onDragOver(event: DragEvent<HTMLElement>) {
     if (

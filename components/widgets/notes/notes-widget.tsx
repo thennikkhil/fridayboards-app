@@ -4,7 +4,6 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -100,47 +99,46 @@ export function NotesWidget({ widgetId, scale, width, height, isLocked }: Widget
   const [formatting, setFormatting] = useState<"type" | "more" | null>(null)
   const [menu, setMenu] = useState<MenuState>(null)
   const [index, setIndex] = useState(0)
-  const menuRef = useRef<MenuState>(null)
-  const indexRef = useRef(0)
-  menuRef.current = menu
-  indexRef.current = index
-
-  const bridge = useMemo<SlashBridge>(
-    () => ({
-      onStart: (props) => {
-        setIndex(0)
-        setMenu(props)
-      },
-      onUpdate: (props) => {
-        setIndex(0)
-        setMenu(props)
-      },
-      onExit: () => setMenu(null),
+  const [menuControls] = useState(() => {
+    let currentMenu: MenuState = null
+    let currentIndex = 0
+    function select(index: number) {
+      currentIndex = index
+      setIndex(index)
+    }
+    function show(menu: MenuState) {
+      currentMenu = menu
+      select(0)
+      setMenu(menu)
+    }
+    const bridge: SlashBridge = {
+      onStart: show,
+      onUpdate: show,
+      onExit: () => show(null),
       onKeyDown: ({ event }) => {
-        const currentMenu = menuRef.current
-        if (!currentMenu || currentMenu.items.length === 0) return false
-        if (event.key === "ArrowDown") {
-          setIndex((current) => (current + 1) % currentMenu.items.length)
-          return true
+        if (!currentMenu?.items.length) return false
+        const count = currentMenu.items.length
+        switch (event.key) {
+          case "ArrowDown":
+            select((currentIndex + 1) % count)
+            break
+          case "ArrowUp":
+            select((currentIndex + count - 1) % count)
+            break
+          case "Enter":
+            currentMenu.command(currentMenu.items[currentIndex])
+            break
+          case "Escape":
+            show(null)
+            break
+          default:
+            return false
         }
-        if (event.key === "ArrowUp") {
-          setIndex((current) => (current - 1 + currentMenu.items.length) % currentMenu.items.length)
-          return true
-        }
-        if (event.key === "Enter") {
-          currentMenu.command(currentMenu.items[indexRef.current])
-          return true
-        }
-        if (event.key === "Escape") {
-          setMenu(null)
-          return true
-        }
-        return false
+        return true
       },
-    }),
-    [],
-  )
-
+    }
+    return { bridge, select }
+  })
   const liveblocks = useLiveblocksExtension({ field: `notes-${widgetId}` })
   const editor = useEditor({
     immediatelyRender: false,
@@ -157,7 +155,7 @@ export function NotesWidget({ widgetId, scale, width, height, isLocked }: Widget
       TaskItem.configure({ nested: true }),
       Highlight,
       Placeholder.configure({ placeholder: "Type '/' for commands…" }),
-      SlashCommand.configure({ bridge }),
+      SlashCommand.configure({ bridge: menuControls.bridge }),
     ],
     editorProps: { attributes: { class: "notes-prose", spellcheck: "true" } },
   })
@@ -464,7 +462,7 @@ export function NotesWidget({ widgetId, scale, width, height, isLocked }: Widget
         <NotesSlashMenu
           menu={menu}
           index={index}
-          setIndex={setIndex}
+          setIndex={menuControls.select}
           rootRef={rootRef}
           contentRef={contentRef}
           scale={scale}
