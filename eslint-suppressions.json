@@ -1,0 +1,83 @@
+{
+  "app/api/youtube/search/route.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "app/dashboard/page.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "components/auth.tsx": {
+    "react/no-unescaped-entities": {
+      "count": 2
+    }
+  },
+  "components/dashboard.tsx": {
+    "react/no-unescaped-entities": {
+      "count": 1
+    }
+  },
+  "components/landing.tsx": {
+    "react/no-unescaped-entities": {
+      "count": 1
+    }
+  },
+  "components/whiteboard.tsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    },
+    "react-hooks/purity": {
+      "count": 1
+    },
+    "react-hooks/refs": {
+      "count": 6
+    }
+  },
+  "components/widgets/board-timer.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "components/widgets/call/call-controls.tsx": {
+    "react-hooks/purity": {
+      "count": 2
+    }
+  },
+  "components/widgets/notes/NotesWidget.tsx": {
+    "react-hooks/refs": {
+      "count": 3
+    }
+  },
+  "components/widgets/registry.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "components/widgets/use-canvas-media.ts": {
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "components/widgets/widget-shell.tsx": {
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "components/widgets/youtube-player.tsx": {
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "lib/models/index.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 5
+    }
+  },
+  "lib/utils/use-pointer-frame.ts": {
+    "react-hooks/refs": {
+      "count": 1
+    }
+  }
+}
