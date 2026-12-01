@@ -8,7 +8,6 @@ import {
   ImagePlus,
   Pencil,
   Sparkle,
-  X,
   ArrowRight,
   Star,
   Trash2,
@@ -96,7 +95,6 @@ export function Dashboard({ data }: { data: DashData }) {
   }[data.view]
   const trashView = data.view === "trash"
 
-  // Board opening loading state
   const [openingBoard, setOpeningBoard] = useState<string | null>(null)
   const open = (id: string) => {
     setOpeningBoard(id)
@@ -106,22 +104,12 @@ export function Dashboard({ data }: { data: DashData }) {
   const openTemplate = (template: string) =>
     navigate(`/create?template=${encodeURIComponent(template)}`)
 
-  // Card context menu state
   const [cardMenuOpen, setCardMenuOpen] = useState<string | null>(null)
   const [boardToRename, setBoardToRename] = useState<BoardCard | null>(null)
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [actionBusy, setActionBusy] = useState(false)
   const [thumbnailBoardId, setThumbnailBoardId] = useState<string | null>(null)
 
-  // Error banner
-  const [error, setError] = useState("")
-  useEffect(() => {
-    if (!error) return
-    const t = setTimeout(() => setError(""), 3000)
-    return () => clearTimeout(t)
-  }, [error])
-
-  // Close menu on outside click
   const menuRef = useRef<HTMLDivElement>(null)
   const menuTriggerRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -146,7 +134,7 @@ export function Dashboard({ data }: { data: DashData }) {
       await toggleFavorite(b.id)
       router.refresh()
     } catch {
-      setError("Failed to update favorite")
+      toast.error("Failed to update favorite")
     } finally {
       setActionBusy(false)
       setCardMenuOpen(null)
@@ -160,7 +148,7 @@ export function Dashboard({ data }: { data: DashData }) {
       router.refresh()
       setCardMenuOpen(null)
     } catch {
-      setError("Could not remove the thumbnail.")
+      toast.error("Could not remove the thumbnail.")
     } finally {
       setActionBusy(false)
     }
@@ -177,7 +165,7 @@ export function Dashboard({ data }: { data: DashData }) {
         action: { label: "View bin", onClick: () => navigate("/dashboard?view=trash") },
       })
     } catch {
-      setError("Couldn’t move this board to the Recycle Bin. Try again.")
+      toast.error("Couldn’t move this board to the Recycle Bin. Try again.")
     } finally {
       setActionBusy(false)
     }
@@ -209,48 +197,13 @@ export function Dashboard({ data }: { data: DashData }) {
         navigate={navigate}
         active={data.view}
         data={data}
-        onError={setError}
+        onError={toast.error}
       />
       <main className="workspace">
         {isPending && (
           <div className="route-progress" role="status" aria-live="polite">
             <span className="route-spinner" aria-hidden="true" />
             Opening your workspace…
-          </div>
-        )}
-        {error && (
-          <div
-            className="error-banner"
-            role="alert"
-            style={{
-              position: "fixed",
-              top: 16,
-              left: "50%",
-              transform: "translateX(-50%)",
-              background: "var(--red, #e55)",
-              color: "#fff",
-              padding: "8px 20px",
-              borderRadius: 8,
-              zIndex: 9999,
-              display: "flex",
-              gap: 12,
-              alignItems: "center",
-            }}
-          >
-            {error}
-            <button
-              aria-label="Dismiss error"
-              onClick={() => setError("")}
-              style={{
-                background: "none",
-                border: "none",
-                color: "#fff",
-                cursor: "pointer",
-                fontWeight: 700,
-              }}
-            >
-              <X size="15" aria-hidden="true" />
-            </button>
           </div>
         )}
         <header className="workspace-top">

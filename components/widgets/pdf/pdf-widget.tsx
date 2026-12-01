@@ -1,5 +1,6 @@
 "use client"
 
+import { useErrorToast } from "@/lib/utils/use-error-toast"
 import { useEffect, useMemo, useRef, useState } from "react"
 import type React from "react"
 import { toast } from "sonner"
@@ -110,10 +111,6 @@ function SelectionActions() {
   )
 }
 
-/**
- * Clears the text selection after the "copy" command runs (e.g. Ctrl+C),
- * so copied text goes back to normal immediately.
- */
 function CopyThenClear() {
   const selection = useSelection()
   useCommandsEvent(
@@ -127,7 +124,6 @@ function CopyThenClear() {
   return null
 }
 
-/** Floating menu that appears when one or more annotations are selected. */
 function AnnotationActions() {
   const annotation = useAnnotation()
   const { selected, editing } = useAnnotationState((state) => ({
@@ -217,7 +213,6 @@ function AnnotationErrors() {
   return null
 }
 
-/** Wires standard keyboard shortcuts (Ctrl+C for copy, Delete to erase, Ctrl+Z for undo, etc.) */
 function PdfShortcuts({ target }: { target: React.RefObject<HTMLElement | null> }) {
   useCommandShortcuts({ target })
   return null
@@ -228,6 +223,20 @@ function Loading() {
     <div className="flex h-full flex-col gap-3 p-4" role="status">
       <p className="text-sm text-muted-foreground">Opening PDF…</p>
       <div className="min-h-0 flex-1 animate-pulse rounded-md bg-muted" />
+    </div>
+  )
+}
+
+function PdfFailure({ message, retry }: { message: string; retry?: () => void }) {
+  useErrorToast(message)
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground">
+      <p role="alert">{message}</p>
+      {retry && (
+        <button type="button" className="thumbnail-secondary" onClick={retry}>
+          Try again
+        </button>
+      )}
     </div>
   )
 }
@@ -245,23 +254,12 @@ export function PdfWidget({ fileId, fileName, canvasScale }: Props) {
     [fileId, fileName],
   )
   const loading = <Loading />
-
-  function failure(message: string, retry = true) {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground">
-        <p role="alert">{message}</p>
-        {retry && (
-          <button
-            type="button"
-            className="thumbnail-secondary"
-            onClick={() => setAttempt((value) => value + 1)}
-          >
-            Try again
-          </button>
-        )}
-      </div>
-    )
-  }
+  const failure = (message: string, retry = true) => (
+    <PdfFailure
+      message={message}
+      retry={retry ? () => setAttempt((value) => value + 1) : undefined}
+    />
+  )
 
   useEffect(() => {
     const el = rootRef.current

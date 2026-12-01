@@ -1,5 +1,6 @@
 "use client"
 
+import { useErrorToast } from "@/lib/utils/use-error-toast"
 import { useEffect, useId, useRef, useState } from "react"
 import { Upload, X } from "lucide-react"
 import { updateBoardThumbnail } from "@/app/actions"
@@ -67,6 +68,7 @@ export function BoardThumbnailDialog({
   const [reading, setReading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
+  useErrorToast(error)
 
   useEffect(() => {
     dialogRef.current?.showModal()

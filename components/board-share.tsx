@@ -1,5 +1,6 @@
 "use client"
 
+import { toast } from "sonner"
 import { useId, useRef, useState, useTransition } from "react"
 import { getBoardInvite } from "@/app/actions"
 import { Icon } from "./ui-kit"
@@ -19,7 +20,7 @@ export function BoardShare({ boardId }: { boardId: string }) {
         const path = await getBoardInvite(boardId)
         setUrl(new URL(path, window.location.origin).href)
       } catch {
-        setMessage("Couldn’t load the invite link.")
+        toast.error("Couldn’t load the invite link.")
       }
     })
   }
@@ -31,7 +32,7 @@ export function BoardShare({ boardId }: { boardId: string }) {
     } catch {
       input.current?.focus()
       input.current?.select()
-      setMessage("Copy the selected link to share it.")
+      toast.error("Copy the selected link to share it.")
     }
   }
 

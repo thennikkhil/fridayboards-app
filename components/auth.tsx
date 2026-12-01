@@ -1,39 +1,12 @@
 "use client"
-import { TriangleAlert, Activity } from "lucide-react"
-import { useState, useEffect } from "react"
+import { useErrorToast } from "@/lib/utils/use-error-toast"
+import { toast } from "sonner"
+import { Activity } from "lucide-react"
+import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { authClient } from "@/lib/auth-client"
 import { Icon, Logo } from "./ui-kit"
 
-/** Auto-dismissing error banner that disappears after 3 seconds */
-function ErrorBanner({ message, onDismiss }: { message: string; onDismiss: () => void }) {
-  useEffect(() => {
-    const t = setTimeout(onDismiss, 3000)
-    return () => clearTimeout(t)
-  }, [onDismiss])
-  return (
-    <div
-      role="alert"
-      style={{
-        background: "#fee2e2",
-        border: "1.5px solid #fca5a5",
-        borderRadius: 10,
-        padding: "10px 14px",
-        fontSize: 13,
-        color: "#b91c1c",
-        display: "flex",
-        alignItems: "center",
-        gap: 8,
-        animation: "fadeIn .2s ease",
-      }}
-    >
-      <TriangleAlert size="16" aria-hidden="true" />
-      {message}
-    </div>
-  )
-}
-
-/** Inline field error shown below an input */
 function FieldError({ id, message }: { id?: string; message?: string }) {
   if (!message) return null
   return (
@@ -68,12 +41,13 @@ export function Auth({ nextPath }: { nextPath: string }) {
   const [navigating, setNavigating] = useState(false)
   const [verificationEmail, setVerificationEmail] = useState("")
   const [duplicateEmail, setDuplicateEmail] = useState(false)
-  const [banner, setBanner] = useState("")
   const [fieldErrors, setFieldErrors] = useState<{
     name?: string
     email?: string
     password?: string
   }>({})
+
+  useErrorToast(fieldErrors.password ?? fieldErrors.email ?? fieldErrors.name)
 
   const submit = async () => {
     if (busy || navigating) return
@@ -115,7 +89,7 @@ export function Auth({ nextPath }: { nextPath: string }) {
         } else if (/email/i.test(message) && /invalid|format/i.test(message)) {
           setFieldErrors((current) => ({ ...current, email: "Enter a valid email address." }))
         } else {
-          setBanner("Service unavailable. Please try again.")
+          toast.error("Service unavailable. Please try again.")
         }
         return
       }
@@ -127,13 +101,12 @@ export function Auth({ nextPath }: { nextPath: string }) {
       }
       setNavigating(true)
     } catch {
-      setBanner("Service unavailable. Please check your connection and try again.")
+      toast.error("Service unavailable. Please check your connection and try again.")
     } finally {
       setBusy(false)
     }
   }
 
-  // Reset field errors when user starts typing
   const field =
     (setter: (v: string) => void, key: keyof typeof fieldErrors) =>
     (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -199,7 +172,6 @@ export function Auth({ nextPath }: { nextPath: string }) {
               sign in again to request a fresh link.
             </p>
           )}
-          {banner && <ErrorBanner message={banner} onDismiss={() => setBanner("")} />}
 
           {signup && (
             <label>
@@ -312,7 +284,6 @@ export function Auth({ nextPath }: { nextPath: string }) {
                 setVerificationEmail("")
                 setDuplicateEmail(false)
                 setFieldErrors({})
-                setBanner("")
               }}
             >
               {signup ? "Log in" : "Create a free account"}

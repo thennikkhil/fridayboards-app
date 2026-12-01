@@ -1,3 +1,4 @@
+import { routeHandler } from "@/lib/route-handler"
 import { AccessToken, RoomServiceClient, ServerError } from "livekit-server-sdk"
 import { z } from "zod"
 
@@ -31,8 +32,10 @@ function livekitUrls() {
   return { serverUrl, roomServiceUrl: url.toString() }
 }
 
-export async function POST(request: Request) {
-  try {
+export const POST = routeHandler(
+  "livekit",
+  "Couldn't start the call. Try again in a moment.",
+  async (request: Request) => {
     const session = await auth.api.getSession({ headers: request.headers })
     if (!session) return fail(401, "Sign in to join the call.")
 
@@ -62,7 +65,7 @@ export async function POST(request: Request) {
         emptyTimeout: 300,
       })
     } catch (error: unknown) {
-      // Concurrent joins can race to create the same room; only that conflict is safe to ignore.
+      // Two people can join before either has finished creating the room.
       if (!(error instanceof ServerError) || error.code !== "already_exists") {
         throw error
       }
@@ -83,8 +86,5 @@ export async function POST(request: Request) {
     })
 
     return Response.json({ token: await token.toJwt(), serverUrl })
-  } catch (error: unknown) {
-    console.error("[livekit] token failed:", error)
-    return fail(500, "Couldn't start the call. Try again in a moment.")
-  }
-}
+  },
+)

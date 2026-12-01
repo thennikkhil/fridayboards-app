@@ -1,5 +1,6 @@
 "use client"
 
+import { useErrorToast } from "@/lib/utils/use-error-toast"
 import Image from "next/image"
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { ArrowLeft, Link2, LoaderCircle, Play, Search, X } from "lucide-react"
@@ -53,6 +54,7 @@ export function YouTube({ data, updateData }: WidgetProps) {
   const [changing, setChanging] = useState(false)
   const [query, setQuery] = useState("")
   const [search, setSearch] = useState<SearchState>({ kind: "idle" })
+  useErrorToast(search.kind === "error" ? search.message : undefined)
   const request = useRef<AbortController | null>(null)
   const input = useRef<HTMLInputElement>(null)
   const text = query.trim()

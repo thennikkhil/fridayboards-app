@@ -1,5 +1,6 @@
 "use client"
 
+import { useErrorToast } from "@/lib/utils/use-error-toast"
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react"
 import { Hourglass, Pause, Play, RotateCcw, Target, Timer } from "lucide-react"
 import {
@@ -33,6 +34,7 @@ export function BoardTimer({ data, updateData }: WidgetProps) {
   const [now, setNow] = useState(Date.now)
   const [durationDraft, setDurationDraft] = useState<{ key: string; value: string } | null>(null)
   const [error, setError] = useState("")
+  useErrorToast(error)
   const reading = readBoardTimer(timer, now)
   const draftKey = `${mode}:${phase}:${duration}`
   const draft = durationDraft?.key === draftKey ? durationDraft.value : null

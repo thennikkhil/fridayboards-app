@@ -1,5 +1,6 @@
 "use client"
 
+import { toast } from "sonner"
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { LogOut, X } from "lucide-react"
@@ -24,7 +25,7 @@ function ProfileControls({ name }: { name: string }) {
       setMessage("Display name saved.")
       router.refresh()
     } catch {
-      setMessage("Couldn’t save your name. Please try again.")
+      toast.error("Couldn’t save your name. Please try again.")
     } finally {
       setBusy(null)
     }
@@ -38,7 +39,7 @@ function ProfileControls({ name }: { name: string }) {
       if (error) throw error
       window.location.replace("/")
     } catch {
-      setMessage("Couldn’t sign out. Please try again.")
+      toast.error("Couldn’t sign out. Please try again.")
       setBusy(null)
     }
   }

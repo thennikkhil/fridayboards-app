@@ -24,7 +24,11 @@ const {
   signDownload: vi.fn(),
 }))
 
-vi.mock("@/lib/db/access", () => ({ assertBoardMember: checkAccess }))
+vi.mock("@/lib/db/access", () => ({
+  assertBoardMember: checkAccess,
+  BoardAccessError: class extends Error {},
+}))
+import { BoardAccessError } from "@/lib/db/access"
 vi.mock("@/lib/db", () => ({ connectDb: vi.fn() }))
 vi.mock("@/lib/files", () => ({
   getUserId: async () => "member",
@@ -104,7 +108,7 @@ describe("board file uploads", () => {
 
   it("rejects oversized uploads and nonmembers", async () => {
     expect((await initUpload(MAX_IMAGE_BYTES + 1)).status).toBe(400)
-    checkAccess.mockRejectedValueOnce(new Error("Not a board member"))
+    checkAccess.mockRejectedValueOnce(new BoardAccessError("Not a board member"))
     expect((await initUpload()).status).toBe(403)
     expect(createFile).not.toHaveBeenCalled()
   })

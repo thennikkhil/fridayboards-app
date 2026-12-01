@@ -1,5 +1,6 @@
 "use client"
 
+import { useErrorToast } from "@/lib/utils/use-error-toast"
 import { useEffect, useId, useRef, useState, type FormEvent } from "react"
 import { Pencil, X } from "lucide-react"
 import { renameBoard } from "@/app/actions"
@@ -18,6 +19,7 @@ export function BoardRenameDialog({
   const [name, setName] = useState(board.title)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
+  useErrorToast(error)
   const title = name.trim()
   const canSave = title.length > 0 && title !== board.title && !saving
 

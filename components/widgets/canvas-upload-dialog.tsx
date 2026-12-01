@@ -1,5 +1,6 @@
 "use client"
 
+import { useErrorToast } from "@/lib/utils/use-error-toast"
 import { useEffect, useId, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import dynamic from "next/dynamic"
@@ -34,6 +35,7 @@ export function CanvasUploadDialog({
   const [uploading, setUploading] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [error, setError] = useState("")
+  useErrorToast(error)
   const isPdf = kind === "pdf"
   const FileIcon = isPdf ? FileText : ImagePlus
 

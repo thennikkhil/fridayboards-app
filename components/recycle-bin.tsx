@@ -1,5 +1,6 @@
 "use client"
 
+import { toast } from "sonner"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { LayoutDashboard, RotateCcw, Trash2 } from "lucide-react"
@@ -22,7 +23,7 @@ export function RecycleBin({ items, query }: { items: RecycleBinItem[]; query: s
       await (item.kind === "space" ? restoreSpace(item.id) : restoreBoard(item.id))
       setMessage(`Restored “${item.title}”.`)
     } catch {
-      setMessage(
+      toast.error(
         `Couldn’t restore “${item.title}”. It may have expired or your access may have changed.`,
       )
     } finally {

@@ -1,4 +1,6 @@
-import { assertBoardMember } from "@/lib/db/access"
+import { S3ServiceException } from "@aws-sdk/client-s3"
+import { routeHandler } from "@/lib/route-handler"
+import { assertBoardMember, BoardAccessError } from "@/lib/db/access"
 import { connectDb } from "@/lib/db"
 import { FileModel } from "@/lib/models/file"
 import { getUserId, jsonError } from "@/lib/files"
@@ -6,19 +8,23 @@ import { PDF_CONTENT_TYPE } from "@/lib/pdf-constants"
 import { boardFileLimit, matchesBoardFileHeader, type BoardFileType } from "@/lib/board-file-types"
 import { deleteObject, headObject, readFirstBytes } from "@/lib/r2"
 
-export async function POST(request: Request, { params }: { params: Promise<{ fileId: string }> }) {
-  try {
+export const POST = routeHandler(
+  "files/confirm",
+  "Couldn't finish the upload. Try again in a moment.",
+  async (request: Request, { params }: { params: Promise<{ fileId: string }> }) => {
     const { fileId } = await params
     const userId = await getUserId(request)
     if (!userId) return jsonError(401, "Sign in to upload files.")
 
     await connectDb()
-    const file = await FileModel.findById(fileId).catch(() => null)
+    if (!/^[a-f0-9]{24}$/i.test(fileId)) return jsonError(404, "File not found.")
+    const file = await FileModel.findById(fileId)
     if (!file || file.uploaderId !== userId) return jsonError(404, "File not found.")
 
     try {
       await assertBoardMember(userId, file.boardId)
-    } catch {
+    } catch (error: unknown) {
+      if (!(error instanceof BoardAccessError)) throw error
       return jsonError(403, "You don't have access to this board.")
     }
     if (file.status === "ready") return Response.json({ fileId })
@@ -32,7 +38,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ fil
     let size: number
     try {
       ;({ size } = await headObject(file.key))
-    } catch {
+    } catch (error: unknown) {
+      if (!(error instanceof S3ServiceException && error.$metadata.httpStatusCode === 404))
+        throw error
       return jsonError(400, "The upload didn't arrive. Please try again.")
     }
     const type: BoardFileType = file.contentType ?? PDF_CONTENT_TYPE
@@ -46,8 +54,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ fil
     file.sizeBytes = size
     await file.save()
     return Response.json({ fileId })
-  } catch (error: unknown) {
-    console.error("[files] confirm failed:", error)
-    return jsonError(500, "Couldn't finish the upload. Try again in a moment.")
-  }
-}
+  },
+)

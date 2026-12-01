@@ -11,9 +11,11 @@ import {
   useUpdateMyPresence,
   useSelf,
   useHistory,
+  useErrorListener,
   useCanUndo,
   useCanRedo,
 } from "@liveblocks/react/suspense"
+import { toast } from "sonner"
 import { nanoid } from "nanoid"
 import { Plus, Minus, Focus } from "lucide-react"
 import type { Layer, WidgetLayer } from "@/lib/liveblocks-types"
@@ -53,6 +55,7 @@ export function Whiteboard(props: Props) {
   useEffect(() => {
     const controller = new AbortController()
     let checking = false
+    let notified = false
     async function checkSpace() {
       if (checking || document.hidden) return
       checking = true
@@ -63,9 +66,15 @@ export function Whiteboard(props: Props) {
         if (controller.signal.aborted) return
         if (response.status === 404) {
           window.location.replace("/dashboard")
+          return
         }
+        if (!response.ok) throw new Error("Board access check failed")
+        notified = false
       } catch {
-        // Retry temporary network failures on the next check.
+        if (!controller.signal.aborted && !notified) {
+          toast.error("Couldn’t check board access. We’ll try again shortly.")
+          notified = true
+        }
       } finally {
         checking = false
       }
@@ -105,6 +114,9 @@ function Board({ board, user, canShare }: Props) {
   const ref = useRef<HTMLElement>(null)
   const [uploadKind, setUploadKind] = useState<UploadKind | null>(null)
 
+  useErrorListener(() => {
+    toast.error("The board couldn’t sync. Check your connection.", { id: "board-sync" })
+  })
   const history = useHistory()
   const canUndo = useCanUndo()
   const canRedo = useCanRedo()

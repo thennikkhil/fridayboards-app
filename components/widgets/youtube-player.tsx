@@ -1,5 +1,6 @@
 "use client"
 
+import { useErrorToast } from "@/lib/utils/use-error-toast"
 import { useLatest } from "@/lib/utils/use-latest"
 import { useEffect, useRef, useState } from "react"
 import { ArrowLeftRight, ExternalLink, LoaderCircle, Play } from "lucide-react"
@@ -94,6 +95,7 @@ export function YouTubePlayer({
   const { videoId, videoTitle, videoChannel, isPlaying, positionSec, updatedAt, by } = playback
   const [ready, setReady] = useState(false)
   const [error, setError] = useState("")
+  useErrorToast(error)
   const [attempt, setAttempt] = useState(0)
   const box = useRef<HTMLDivElement>(null)
   const playerRef = useRef<Player | null>(null)

@@ -1,6 +1,7 @@
 "use client"
-import { TriangleAlert, X, ArrowRight, ChartNoAxesColumnIncreasing } from "lucide-react"
-import { useEffect, useRef, useState, useTransition } from "react"
+import { toast } from "sonner"
+import { X, ArrowRight, ChartNoAxesColumnIncreasing } from "lucide-react"
+import { useRef, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { createBoard, getSpaceInvite } from "@/app/actions"
 import { Icon, Logo } from "./ui-kit"
@@ -14,43 +15,6 @@ const templates = [
   ["Mind map", "Follow every connection", "mind"],
   ["Retro playlist", "Music, memories & motion", "retro"],
 ]
-
-function ErrorBanner({ message, onDismiss }: { message: string; onDismiss: () => void }) {
-  return (
-    <div
-      role="alert"
-      style={{
-        background: "#fee2e2",
-        border: "1.5px solid #fca5a5",
-        borderRadius: 10,
-        padding: "10px 14px",
-        fontSize: 13,
-        color: "#b91c1c",
-        display: "flex",
-        alignItems: "center",
-        gap: 8,
-        marginBottom: 12,
-      }}
-    >
-      <TriangleAlert size="16" aria-hidden="true" />
-      {message}
-      <button
-        onClick={onDismiss}
-        style={{
-          marginLeft: "auto",
-          background: "none",
-          border: "none",
-          cursor: "pointer",
-          color: "#b91c1c",
-          fontSize: 16,
-        }}
-        aria-label="Dismiss"
-      >
-        <X size={14} aria-hidden="true" />
-      </button>
-    </div>
-  )
-}
 
 function SpaceInvite() {
   const [invite, setInvite] = useState<{ name: string; url: string } | null>(null)
@@ -69,7 +33,7 @@ function SpaceInvite() {
         const { name, path } = await getSpaceInvite()
         setInvite({ name, url: new URL(path, window.location.origin).href })
       } catch {
-        setMessage("Couldn’t load the invite link. Try again.")
+        toast.error("Couldn’t load the invite link. Try again.")
       }
     })
   }
@@ -82,7 +46,7 @@ function SpaceInvite() {
     } catch {
       linkInput.current?.focus()
       linkInput.current?.select()
-      setMessage("Copy the selected link to share it.")
+      toast.error("Copy the selected link to share it.")
     }
   }
 
@@ -134,23 +98,15 @@ export function CreateBoard({ initialTemplate }: { initialTemplate?: string }) {
     () => templates.find(([title]) => title === initialTemplate)?.[0] ?? templates[0][0],
   )
   const [name, setName] = useState("")
-  const [error, setError] = useState("")
   const [openingDashboard, setOpeningDashboard] = useState(false)
 
-  useEffect(() => {
-    if (!error) return
-    const timer = setTimeout(() => setError(""), 3000)
-    return () => clearTimeout(timer)
-  }, [error])
-
   const create = () => {
-    setError("")
     start(async () => {
       try {
         const id = await createBoard({ title: name, template: selected })
         router.replace(`/board/${id}`)
       } catch {
-        setError("Couldn't create the board. Please try again.")
+        toast.error("Couldn't create the board. Please try again.")
       }
     })
   }
@@ -264,7 +220,6 @@ export function CreateBoard({ initialTemplate }: { initialTemplate?: string }) {
           <aside className="setup-card">
             <span>ALMOST THERE</span>
             <h2>Name your board</h2>
-            {error && <ErrorBanner message={error} onDismiss={() => setError("")} />}
             <label>
               BOARD NAME
               <input

@@ -1,5 +1,6 @@
 "use client"
 
+import { useErrorToast } from "@/lib/utils/use-error-toast"
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
@@ -42,6 +43,7 @@ export function SpaceSettings({ space, onClose }: { space: SpaceSummary; onClose
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
+  useErrorToast(error)
 
   useEffect(() => {
     dialog.current?.showModal()

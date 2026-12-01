@@ -1,5 +1,6 @@
 "use client"
 
+import { useErrorToast } from "@/lib/utils/use-error-toast"
 import { useEffect, useState } from "react"
 import type { Item } from "./render-layer"
 
@@ -7,6 +8,8 @@ export function ImageLayer({ item }: { item: Item }) {
   const { fileId, fileName, x, y, w, h } = item
   const [url, setUrl] = useState("")
   const [error, setError] = useState(false)
+
+  useErrorToast(error ? "Couldn’t load the board image." : undefined)
 
   useEffect(() => {
     if (!fileId) return

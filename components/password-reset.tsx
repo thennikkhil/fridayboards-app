@@ -1,5 +1,6 @@
 "use client"
 
+import { useErrorToast } from "@/lib/utils/use-error-toast"
 import Link from "next/link"
 import { useState, type FormEvent } from "react"
 import { authClient } from "@/lib/auth-client"
@@ -9,6 +10,7 @@ export function PasswordReset({ token, invalid }: { token?: string; invalid: boo
   const [submitted, setSubmitted] = useState<"requested" | "reset" | null>(null)
   const [expired, setExpired] = useState(invalid)
   const [error, setError] = useState("")
+  useErrorToast(error || (expired ? "This link is invalid or expired." : undefined))
   const resetting = Boolean(token) && !expired
 
   async function submit(event: FormEvent<HTMLFormElement>) {

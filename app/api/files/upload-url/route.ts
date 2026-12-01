@@ -1,7 +1,8 @@
+import { routeHandler } from "@/lib/route-handler"
 import { randomUUID } from "node:crypto"
 import { z } from "zod"
 
-import { assertBoardMember } from "@/lib/db/access"
+import { assertBoardMember, BoardAccessError } from "@/lib/db/access"
 import { connectDb } from "@/lib/db"
 import { FileModel } from "@/lib/models/file"
 import { getUserId, jsonError } from "@/lib/files"
@@ -15,8 +16,10 @@ const bodySchema = z.object({
   contentType: z.enum(BOARD_FILE_TYPES),
 })
 
-export async function POST(request: Request) {
-  try {
+export const POST = routeHandler(
+  "files/upload-url",
+  "Couldn't start the upload. Try again in a moment.",
+  async (request: Request) => {
     const userId = await getUserId(request)
     if (!userId) return jsonError(401, "Sign in to upload files.")
 
@@ -30,7 +33,8 @@ export async function POST(request: Request) {
       return jsonError(400, "That file exceeds the upload size limit.")
     try {
       await assertBoardMember(userId, boardId)
-    } catch {
+    } catch (error: unknown) {
+      if (!(error instanceof BoardAccessError)) throw error
       return jsonError(403, "You don't have access to this board.")
     }
 
@@ -48,8 +52,5 @@ export async function POST(request: Request) {
     })
 
     return Response.json({ fileId: String(file._id), uploadUrl })
-  } catch (error: unknown) {
-    console.error("[files] upload-url failed:", error)
-    return jsonError(500, "Couldn't start the upload. Try again in a moment.")
-  }
-}
+  },
+)
