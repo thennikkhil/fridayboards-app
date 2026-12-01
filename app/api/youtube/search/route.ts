@@ -4,6 +4,7 @@ import { getUser } from "@/lib/session"
 import { connectDb } from "@/lib/db"
 import { YtCache } from "@/lib/models"
 
+const RESULT_LIMIT = 20
 const hits = new Map<string, number[]>()
 function limited(uid: string) {
   const now = Date.now()
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest) {
   const query = parsed.data.toLowerCase()
 
   await connectDb()
-  const cached = await YtCache.findOne({ query, expiresAt: { $gt: new Date() } }).lean<any>()
+  const cached = await YtCache.findOne({ query, resultLimit: RESULT_LIMIT, expiresAt: { $gt: new Date() } }).lean<any>()
   if (cached) return NextResponse.json({ results: cached.results })
 
   if (limited(user.id)) return NextResponse.json({ error: "Slow down — try again in a minute" }, { status: 429 })
@@ -31,7 +32,9 @@ export async function GET(req: NextRequest) {
   if (!key) return NextResponse.json({ error: "YouTube search isn't configured" }, { status: 500 })
 
   const url = new URL("https://www.googleapis.com/youtube/v3/search")
-  url.search = new URLSearchParams({ part: "snippet", type: "video", videoEmbeddable: "true", maxResults: "8", q: query, key }).toString()
+  url.search = new URLSearchParams({
+    part: "snippet", type: "video", videoEmbeddable: "true", maxResults: String(RESULT_LIMIT), q: query, key,
+  }).toString()
   const r = await fetch(url)
   if (!r.ok)
     return NextResponse.json(
@@ -45,6 +48,10 @@ export async function GET(req: NextRequest) {
     channel: decode(i.snippet.channelTitle),
     thumb: i.snippet.thumbnails?.medium?.url ?? "",
   }))
-  await YtCache.updateOne({ query }, { query, results, expiresAt: new Date(Date.now() + 24 * 3600_000) }, { upsert: true })
+  await YtCache.updateOne(
+    { query },
+    { query, results, resultLimit: RESULT_LIMIT, expiresAt: new Date(Date.now() + 24 * 3600_000) },
+    { upsert: true },
+  )
   return NextResponse.json({ results })
 }

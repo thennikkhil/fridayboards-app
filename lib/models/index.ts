@@ -51,8 +51,16 @@ export const Favorite = (models.Favorite as mongoose.Model<any>) || model("Favor
 export { FileModel } from "./file"
 
 const ytCacheSchema = new Schema(
-  { query: { type: String, required: true, unique: true }, results: { type: Array, default: [] }, expiresAt: { type: Date, required: true } },
+  {
+    query: { type: String, required: true, unique: true },
+    results: { type: Array, default: [] },
+    resultLimit: Number,
+    expiresAt: { type: Date, required: true },
+  },
   opts,
 )
 ytCacheSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 })
+if (models.YtCache && !models.YtCache.schema.path("resultLimit")) {
+  mongoose.deleteModel("YtCache")
+}
 export const YtCache = (models.YtCache as mongoose.Model<any>) || model("YtCache", ytCacheSchema)

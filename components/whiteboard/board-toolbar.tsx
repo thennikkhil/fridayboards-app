@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import {
-  Cylinder, Ellipse, Eraser, FileText, Headphones, ImagePlus, MousePointer2, NotebookPen,
+  Cylinder, Ellipse, Eraser, FileText, ImagePlus, MousePointer2, NotebookPen,
   PanelLeft, Pencil, PenLine, PenTool, Play, RectangleHorizontal, Shapes, StickyNote, Timer, Triangle, Type, Video,
 } from "lucide-react"
 import type { IconName } from "../ui-kit"
@@ -23,12 +23,11 @@ const shapes = [
   { id: "cylinder", label: "Cylinder", icon: Cylinder },
 ] as const
 
-export function BoardToolbar({ tool, drawing, shape, shapeColor, focusTapeOpen, onPick, onDrawing, onShape, onShapeColor, onImage, onPdf, onWidget }: {
+export function BoardToolbar({ tool, drawing, shape, shapeColor, onPick, onDrawing, onShape, onShapeColor, onImage, onPdf, onWidget }: {
   tool: IconName
   drawing: DrawingStyle
   shape: BoardShape
   shapeColor: ShapeColor | null
-  focusTapeOpen: boolean
   onPick: (tool: IconName) => void
   onDrawing: (style: DrawingStyle) => void
   onShape: (shape: BoardShape) => void
@@ -152,9 +151,6 @@ export function BoardToolbar({ tool, drawing, shape, shapeColor, focusTapeOpen, 
           <h2>Session</h2>
           <button type="button" className="board-tool" title="Add video call" aria-label="Add video call" onClick={() => onWidget("call")}>
             <Video size={17} aria-hidden="true" /> <span className="board-tool-label">Video call</span>
-          </button>
-          <button type="button" className="board-tool" title="Focus tape" aria-label="Focus tape" aria-pressed={focusTapeOpen} onClick={() => onPick("music")}>
-            <Headphones size={17} aria-hidden="true" /> <span className="board-tool-label">Focus tape</span>
           </button>
         </div>
       </div>

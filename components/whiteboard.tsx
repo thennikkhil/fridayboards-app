@@ -121,8 +121,6 @@ function Board({ board, user, inviteCode }: Props) {
   const [shapeColor, setShapeColor] = useState<ShapeColor>('lavender');
   const [drawing, setDrawing] = useState(DEFAULT_DRAWING_STYLE);
   const [editing, setEditing] = useState<string | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const [player, setPlayer] = useState(false);
   const [shared, setShared] = useState(false);
   const [title, setTitle] = useState(board.title);
   const [cam, setCam] = useState(canvasOrigin);
@@ -352,14 +350,6 @@ function Board({ board, user, inviteCode }: Props) {
       toast.error("Couldn't copy the board link. Check your browser's clipboard permissions and try again.");
     }
   };
-  const pick = (t: IconName) => {
-    if (t === 'music') {
-      setPlayer((open) => !open);
-      return;
-    }
-    setTool(t);
-  };
-
   const world = (e: { clientX: number; clientY: number }) => {
     const r = ref.current!.getBoundingClientRect();
     return { x: (e.clientX - r.left - cam.x) / cam.s, y: (e.clientY - r.top - cam.y) / cam.s };
@@ -743,8 +733,7 @@ function Board({ board, user, inviteCode }: Props) {
         drawing={drawing}
         shape={shape}
         shapeColor={tool === 'shapes' ? shapeColor : selectedShape ? selectedShape.shapeColor ?? 'blue' : null}
-        focusTapeOpen={player}
-        onPick={pick}
+        onPick={setTool}
         onDrawing={setDrawing}
         onShape={setShape}
         onShapeColor={chooseShapeColor}
@@ -1007,55 +996,6 @@ function Board({ board, user, inviteCode }: Props) {
               ))}
             </g>
           </svg>
-        )}
-        {player && (
-          <div className="retro-player">
-            <div className="player-head">
-              <span>FOCUS TAPE 01</span>
-              <button type="button" aria-label="Close focus tape" onClick={() => setPlayer(false)}>×</button>
-            </div>
-            <div className="cassette-art">
-              <div className="tape-reel">
-                <i />
-                <i />
-              </div>
-              <span>
-                deep focus
-                <br />
-                SIDE A
-              </span>
-            </div>
-            <div className="track-info">
-              <div>
-                <b>library after dark</b>
-                <small>lofi study club</small>
-              </div>
-              <span>{playing ? '02:31' : '00:00'}</span>
-            </div>
-            <div className="track-line">
-              <i style={{ width: playing ? '54%' : '4%' }} />
-            </div>
-            <div className="player-controls">
-              <button disabled title="Audio playback is not available yet" aria-label="Previous track">↶</button>
-              <button
-                className="main-play"
-                disabled
-                title="Audio playback is not available yet"
-                aria-label="Audio playback unavailable"
-                onClick={() => setPlaying(!playing)}
-              >
-                {playing ? 'Ⅱ' : <Icon name="play" size={19} />}
-              </button>
-              <button disabled title="Audio playback is not available yet" aria-label="Next track">↷</button>
-              <div className={`equalizer ${playing ? 'moving' : ''}`}>
-                <i />
-                <i />
-                <i />
-                <i />
-                <i />
-              </div>
-            </div>
-          </div>
         )}
       </main>
       <div className="canvas-position" title="Canvas coordinates at the top-left of your view">
