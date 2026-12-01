@@ -2,16 +2,23 @@ import getStroke from 'perfect-freehand';
 import type { CSSProperties } from 'react';
 import type { Layer } from '@/lib/liveblocks-types';
 import { SHAPE_COLORS } from '@/lib/board-shapes';
+import { DEFAULT_DRAWING_STYLE, MAX_STROKE_WIDTH, type DrawingTool } from '@/lib/board-drawing';
 import { ImageLayer } from './image-layer';
 
 export type Item = Layer & { id: string };
 
 export const INK = '#24231f';
 
-export function pathD(flat: number[]) {
+export function pathD(flat: number[], width = DEFAULT_DRAWING_STYLE.width, tool?: DrawingTool) {
   const pts: number[][] = [];
   for (let i = 0; i < flat.length; i += 2) pts.push([flat[i], flat[i + 1]]);
-  const s = getStroke(pts, { size: 5, thinning: 0.5, smoothing: 0.5, streamline: 0.5 });
+  const size = Number.isFinite(width) ? Math.min(MAX_STROKE_WIDTH, Math.max(1, width)) : DEFAULT_DRAWING_STYLE.width;
+  const s = getStroke(pts, {
+    size,
+    thinning: tool === 'pen' ? 0.15 : tool === 'pencil' ? 0.65 : 0.5,
+    smoothing: 0.5,
+    streamline: tool === 'pencil' ? 0.3 : 0.5,
+  });
   if (!s.length) return '';
   const d = s.reduce(
     (acc, [x0, y0], i, arr) => {
@@ -33,9 +40,10 @@ export function renderLayer(l: Item, hide: string | null = null) {
     return (
       <path
         key={l.id}
-        d={pathD(l.points ?? [])}
+        d={pathD(l.points ?? [], l.strokeWidth, l.drawingTool)}
         transform={`translate(${l.x} ${l.y})`}
         fill={l.fill}
+        opacity={l.drawingTool === 'pencil' ? 0.68 : 1}
       />
     );
   if (l.kind === 'text' && l.textBox) {

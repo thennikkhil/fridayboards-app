@@ -30,6 +30,7 @@ import { WidgetShell } from './widgets/widget-shell';
 import { Icon, type IconName } from './ui-kit';
 import { BoardToolbar } from './whiteboard/board-toolbar';
 import { isBoardShape, type BoardShape, type ShapeColor } from '@/lib/board-shapes';
+import { DEFAULT_DRAWING_STYLE, type DrawingStyle } from '@/lib/board-drawing';
 
 type Props = {
   board: { id: string; title: string };
@@ -41,7 +42,7 @@ import { INK, lineCount, pathD, renderLayer, type Item } from './whiteboard/rend
 const HINTS: Record<string, string> = {
   cursor:
     'Click to select, drag to move. Drag the corner to resize. Delete removes. Scroll to pan, Ctrl+scroll to zoom.',
-  pen: 'Draw freely — everyone sees your strokes live.',
+  pen: 'Choose Pen or Pencil, then set a color and width.',
   text: 'Click to add a text box. Select it and drag the corner to resize.',
   shapes: 'Choose a shape and color, then drag on the canvas.',
   link: 'Click to drop a sticky note and type straight away. Double-click to edit it later.',
@@ -81,7 +82,7 @@ export function Whiteboard(props: Props) {
     <LiveblocksProvider authEndpoint="/api/liveblocks-auth">
       <RoomProvider
         id={props.board.id}
-        initialPresence={{ cursor: null, pen: null, selection: [] }}
+        initialPresence={{ cursor: null, pen: null, penStyle: null, selection: [] }}
         initialStorage={{
           layers: new LiveMap<string, LiveObject<Layer>>(),
           widgets: new LiveMap<string, LiveObject<WidgetLayer>>(),
@@ -99,7 +100,7 @@ type Gesture =
   | { t: 'pan'; sx: number; sy: number; cx: number; cy: number }
   | { t: 'move'; id: string; px: number; py: number; ox: number; oy: number }
   | { t: 'resize'; id: string; ox: number; oy: number; grabX: number; grabY: number; imageRatio?: number; isText: boolean }
-  | { t: 'draw'; pts: number[] }
+  | { t: 'draw'; pts: number[]; style: DrawingStyle }
   | { t: 'shape'; x: number; y: number; shape: BoardShape; color: ShapeColor }
   | { t: 'place'; x: number; y: number }
   | { t: 'erase' };
@@ -117,6 +118,7 @@ function Board({ board, user, inviteCode }: Props) {
   const [tool, setTool] = useState<IconName>('cursor');
   const [shape, setShape] = useState<BoardShape>('rect');
   const [shapeColor, setShapeColor] = useState<ShapeColor>('lavender');
+  const [drawing, setDrawing] = useState(DEFAULT_DRAWING_STYLE);
   const [editing, setEditing] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const [player, setPlayer] = useState(false);
@@ -125,7 +127,7 @@ function Board({ board, user, inviteCode }: Props) {
   const [cam, setCam] = useState(canvasOrigin);
   const [removalMarks, setRemovalMarks] = useState<RemovalMark[]>([]);
   const [draft, setDraft] = useState<Layer | null>(null);
-  const [pen, setPen] = useState<number[] | null>(null);
+  const [pen, setPen] = useState<{ points: number[]; style: DrawingStyle } | null>(null);
   const [goingHome, setGoingHome] = useState(false);
   const [titleSaved, setTitleSaved] = useState(true);
   const ref = useRef<HTMLElement>(null);
@@ -538,9 +540,10 @@ function Board({ board, user, inviteCode }: Props) {
       }
     } else if (tool === 'pen') {
       history.pause();
-      g.current = { t: 'draw', pts: [p.x, p.y] };
-      setPen([p.x, p.y]);
-      update({ pen: [p.x, p.y] });
+      const points = [p.x, p.y];
+      g.current = { t: 'draw', pts: [...points], style: drawing };
+      setPen({ points, style: drawing });
+      update({ pen: points, penStyle: drawing });
     } else if (tool === 'shapes') {
       g.current = { t: 'shape', x: p.x, y: p.y, shape, color: shapeColor };
     } else if (tool === 'text' || tool === 'link') {
@@ -577,7 +580,7 @@ function Board({ board, user, inviteCode }: Props) {
     } else if (s.t === 'draw') {
       s.pts.push(p.x, p.y);
       const c = [...s.pts];
-      setPen(c);
+      setPen({ points: c, style: s.style });
       update({ pen: c });
     } else if (s.t === 'shape')
       setDraft(shapeAt(s, p));
@@ -609,28 +612,37 @@ function Board({ board, user, inviteCode }: Props) {
     if (cancelled) {
       if (s.t === 'draw') {
         setPen(null);
-        update({ pen: null, cursor: null });
+        update({ pen: null, penStyle: null, cursor: null });
       }
       if (s.t === 'shape') setDraft(null);
       if (s.t === 'draw' || s.t === 'move' || s.t === 'resize') history.resume();
       return;
     }
     if (s.t === 'draw') {
-      if (s.pts.length >= 4) {
-        const xs = s.pts.filter((_, i) => i % 2 === 0),
-          ys = s.pts.filter((_, i) => i % 2 === 1);
-        const x0 = Math.min(...xs),
-          y0 = Math.min(...ys);
-        insert(
-          nanoid(),
-          base('path', x0, y0, Math.max(...xs) - x0, Math.max(...ys) - y0, {
-            fill: INK,
-            points: s.pts.map((v, i) => v - (i % 2 ? y0 : x0)),
-          }),
-        );
+      const end = world(event);
+      if (end.x !== s.pts.at(-2) || end.y !== s.pts.at(-1)) s.pts.push(end.x, end.y);
+      let minX = s.pts[0], maxX = minX;
+      let minY = s.pts[1], maxY = minY;
+      for (let i = 2; i < s.pts.length; i += 2) {
+        minX = Math.min(minX, s.pts[i]);
+        maxX = Math.max(maxX, s.pts[i]);
+        minY = Math.min(minY, s.pts[i + 1]);
+        maxY = Math.max(maxY, s.pts[i + 1]);
       }
+      const padding = s.style.width / 2;
+      const x = minX - padding;
+      const y = minY - padding;
+      insert(
+        nanoid(),
+        base('path', x, y, maxX - minX + s.style.width, maxY - minY + s.style.width, {
+          fill: s.style.color,
+          drawingTool: s.style.tool,
+          strokeWidth: s.style.width,
+          points: s.pts.map((value, index) => value - (index % 2 ? y : x)),
+        }),
+      );
       setPen(null);
-      update({ pen: null });
+      update({ pen: null, penStyle: null });
       history.resume();
     } else if (s.t === 'shape') {
       const l = shapeAt(s, world(event), true);
@@ -690,7 +702,7 @@ function Board({ board, user, inviteCode }: Props) {
   };
 
   return (
-    <div className={`whiteboard tool-${tool}`}>
+    <div className={`whiteboard tool-${tool}`} data-drawing-tool={drawing.tool}>
       <header className="board-topbar">
         <button
           className="board-home"
@@ -733,10 +745,12 @@ function Board({ board, user, inviteCode }: Props) {
       </header>
       <BoardToolbar
         tool={tool}
+        drawing={drawing}
         shape={shape}
         shapeColor={tool === 'shapes' ? shapeColor : selectedShape ? selectedShape.shapeColor ?? 'blue' : null}
         focusTapeOpen={player}
         onPick={pick}
+        onDrawing={setDrawing}
         onShape={setShape}
         onShapeColor={chooseShapeColor}
         onImage={() => imageInput.current?.click()}
@@ -819,11 +833,17 @@ function Board({ board, user, inviteCode }: Props) {
               <g key={l.id} className="board-layer-enter">{renderLayer(l, editing)}</g>
             ))}
             {draft && renderLayer({ ...draft, id: 'draft' })}
-            {pen && <path d={pathD(pen)} fill="#24231f" />}
+            {pen && (
+              <path d={pathD(pen.points, pen.style.width, pen.style.tool)} fill={pen.style.color}
+                opacity={pen.style.tool === 'pencil' ? 0.68 : 1} />
+            )}
             {others.map(
               (o) =>
                 o.presence.pen && (
-                  <path key={o.connectionId} d={pathD(o.presence.pen)} fill={o.info.color} />
+                  <path key={o.connectionId}
+                    d={pathD(o.presence.pen, o.presence.penStyle?.width, o.presence.penStyle?.tool)}
+                    fill={o.presence.penStyle?.color ?? o.info.color}
+                    opacity={o.presence.penStyle?.tool === 'pencil' ? 0.68 : 1} />
                 ),
             )}
             {others.flatMap((o) =>

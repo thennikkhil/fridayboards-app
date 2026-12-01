@@ -1,5 +1,6 @@
 import type { LiveMap, LiveObject, LsonObject } from '@liveblocks/client';
 import type { BoardShape, ShapeColor } from './board-shapes';
+import type { DrawingStyle, DrawingTool } from './board-drawing';
 export type Layer = {
   kind: 'path' | BoardShape | 'text' | 'note' | 'image';
   x: number;
@@ -13,6 +14,8 @@ export type Layer = {
   fileId?: string;
   fileName?: string;
   points?: number[]; // flat [x,y,x,y...] relative to (x,y), paths only
+  drawingTool?: DrawingTool;
+  strokeWidth?: number;
   createdAt: number;
 };
 
@@ -32,6 +35,7 @@ declare global {
     Presence: {
       cursor: { x: number; y: number } | null;
       pen: number[] | null;
+      penStyle?: DrawingStyle | null;
       selection: string[];
     };
     Storage: { layers: LiveMap<string, LiveObject<Layer>>; widgets?: LiveMap<string, LiveObject<WidgetLayer>> };

@@ -3,10 +3,11 @@
 import { useState, type ReactNode } from "react"
 import {
   Cylinder, Ellipse, Eraser, Hash, Headphones, ImagePlus, MousePointer2, NotebookPen,
-  PanelLeft, PenLine, Play, RectangleHorizontal, Shapes, StickyNote, Triangle, Type, Video,
+  PanelLeft, Pencil, PenLine, PenTool, Play, RectangleHorizontal, Shapes, StickyNote, Triangle, Type, Video,
 } from "lucide-react"
 import type { IconName } from "../ui-kit"
 import { SHAPE_COLORS, type BoardShape, type ShapeColor } from "@/lib/board-shapes"
+import { DRAWING_COLORS, MAX_STROKE_WIDTH, type DrawingStyle } from "@/lib/board-drawing"
 
 const drawTools = [
   { id: "cursor", label: "Select", key: "V", icon: MousePointer2 },
@@ -22,13 +23,15 @@ const shapes = [
   { id: "cylinder", label: "Cylinder", icon: Cylinder },
 ] as const
 
-export function BoardToolbar({ tool, shape, shapeColor, focusTapeOpen, pdfButton, onPick, onShape, onShapeColor, onImage, onWidget }: {
+export function BoardToolbar({ tool, drawing, shape, shapeColor, focusTapeOpen, pdfButton, onPick, onDrawing, onShape, onShapeColor, onImage, onWidget }: {
   tool: IconName
+  drawing: DrawingStyle
   shape: BoardShape
   shapeColor: ShapeColor | null
   focusTapeOpen: boolean
   pdfButton: ReactNode
   onPick: (tool: IconName) => void
+  onDrawing: (style: DrawingStyle) => void
   onShape: (shape: BoardShape) => void
   onShapeColor: (color: ShapeColor) => void
   onImage: () => void
@@ -52,35 +55,72 @@ export function BoardToolbar({ tool, shape, shapeColor, focusTapeOpen, pdfButton
       <div className="board-toolbar-scroll">
         <div className="board-tool-group" data-tone="draw" role="group" aria-label="Draw and edit">
           <h2>Draw &amp; edit</h2>
-          {drawTools.map(({ id, label, key, icon: ToolIcon }) => (
-            <div key={id}>
-              <button className="board-tool" type="button" title={`${label} (${key})`} aria-label={label}
-                aria-pressed={tool === id} onClick={() => onPick(id)}>
-                <ToolIcon size={17} aria-hidden="true" />
-                <span className="board-tool-label">{label}</span>
-                <kbd aria-hidden="true">{key}</kbd>
-              </button>
-              {id === "shapes" && tool === "shapes" && (
-                <div className="board-shape-picker" role="group" aria-label="Shape type">
-                  {shapes.map(({ id, label, icon: ShapeIcon }) => (
-                    <button key={id} type="button" aria-pressed={id === shape} title={label} aria-label={label} onClick={() => onShape(id)}>
-                      <ShapeIcon size={16} aria-hidden="true" />
-                    </button>
-                  ))}
-                </div>
-              )}
-              {id === "shapes" && shapeColor && (
-                <div className="board-shape-colors" role="group" aria-label="Shape color">
-                  {(Object.entries(SHAPE_COLORS) as [ShapeColor, (typeof SHAPE_COLORS)[ShapeColor]][]).map(([color, swatch]) => (
-                    <button key={color} type="button" aria-pressed={color === shapeColor} title={swatch.label}
-                      aria-label={swatch.label} onClick={() => onShapeColor(color)}>
-                      <span aria-hidden="true" style={{ backgroundColor: swatch.fill === "none" ? "transparent" : swatch.fill, borderColor: swatch.stroke }} />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
+          {drawTools.map(({ id, label, key, icon }) => {
+            const ToolIcon = id === "pen" && drawing.tool === "pencil" ? Pencil : icon
+            return (
+              <div key={id}>
+                <button className="board-tool" type="button" title={`${label} (${key})`} aria-label={label}
+                  aria-pressed={tool === id} onClick={() => onPick(id)}>
+                  <ToolIcon size={17} aria-hidden="true" />
+                  <span className="board-tool-label">{label}</span>
+                  <kbd aria-hidden="true">{key}</kbd>
+                </button>
+                {id === "pen" && tool === "pen" && (
+                  <div className="board-drawing-options" role="group" aria-label="Drawing options">
+                    <div className="board-brush-picker" role="group" aria-label="Drawing tool">
+                      <button type="button" title="Pen" aria-label="Pen" aria-pressed={drawing.tool === "pen"}
+                        onClick={() => onDrawing({ ...drawing, tool: "pen" })}>
+                        <PenTool size={14} aria-hidden="true" /><span className="board-tool-label">Pen</span>
+                      </button>
+                      <button type="button" title="Pencil" aria-label="Pencil" aria-pressed={drawing.tool === "pencil"}
+                        onClick={() => onDrawing({ ...drawing, tool: "pencil" })}>
+                        <Pencil size={14} aria-hidden="true" /><span className="board-tool-label">Pencil</span>
+                      </button>
+                    </div>
+                    <div className="board-shape-colors" role="group" aria-label="Drawing colors">
+                      {DRAWING_COLORS.map(({ label, value }) => (
+                        <button key={value} type="button" title={label} aria-label={label} aria-pressed={value === drawing.color}
+                          onClick={() => onDrawing({ ...drawing, color: value })}>
+                          <span aria-hidden="true" style={{ backgroundColor: value, borderColor: value }} />
+                        </button>
+                      ))}
+                    </div>
+                    <label className="board-drawing-color">
+                      <span className="board-tool-label">Custom color</span>
+                      <input type="color" aria-label="Custom drawing color" value={drawing.color}
+                        onChange={(event) => onDrawing({ ...drawing, color: event.currentTarget.value })} />
+                    </label>
+                    <label className="board-drawing-width">
+                      <span className="board-tool-label">Width</span>
+                      <output aria-hidden="true">{drawing.width}px</output>
+                      <input type="range" min={1} max={MAX_STROKE_WIDTH} value={drawing.width}
+                        aria-label="Stroke width" aria-valuetext={`${drawing.width} pixels`}
+                        onChange={(event) => onDrawing({ ...drawing, width: event.currentTarget.valueAsNumber })} />
+                    </label>
+                  </div>
+                )}
+                {id === "shapes" && tool === "shapes" && (
+                  <div className="board-shape-picker" role="group" aria-label="Shape type">
+                    {shapes.map(({ id, label, icon: ShapeIcon }) => (
+                      <button key={id} type="button" aria-pressed={id === shape} title={label} aria-label={label} onClick={() => onShape(id)}>
+                        <ShapeIcon size={16} aria-hidden="true" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {id === "shapes" && shapeColor && (
+                  <div className="board-shape-colors" role="group" aria-label="Shape color">
+                    {(Object.entries(SHAPE_COLORS) as [ShapeColor, (typeof SHAPE_COLORS)[ShapeColor]][]).map(([color, swatch]) => (
+                      <button key={color} type="button" aria-pressed={color === shapeColor} title={swatch.label}
+                        aria-label={swatch.label} onClick={() => onShapeColor(color)}>
+                        <span aria-hidden="true" style={{ backgroundColor: swatch.fill === "none" ? "transparent" : swatch.fill, borderColor: swatch.stroke }} />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )
+          })}
         </div>
 
         <div className="board-tool-group" data-tone="content" role="group" aria-label="Add content">
