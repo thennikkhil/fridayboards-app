@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { LiveMap, LiveObject, type LsonObject } from '@liveblocks/client';
+import { LiveList, LiveMap, LiveObject, type LsonObject } from '@liveblocks/client';
 import {
   LiveblocksProvider,
   RoomProvider,
@@ -30,7 +30,8 @@ import { Icon, type IconName } from './ui-kit';
 import { BoardToolbar } from './whiteboard/board-toolbar';
 import { isBoardShape, type BoardShape, type ShapeColor } from '@/lib/board-shapes';
 import { DEFAULT_DRAWING_STYLE, type DrawingStyle } from '@/lib/board-drawing';
-import { resizeBounds, sameBounds, type ResizeBounds, type ResizeHandle } from '@/lib/board-resize';
+import { canErasePrecisely, extendErasure, isPointErased, PRECISION_ERASER_RADIUS, type ErasureCut, type EraserMode, type EraserPoint } from '@/lib/board-eraser';
+import { resizeBounds, sameBounds, widgetHeaderHeight, type ResizeBounds, type ResizeHandle } from '@/lib/board-resize';
 import { ResizeHandles } from './whiteboard/resize-handles';
 
 type Props = {
@@ -38,7 +39,7 @@ type Props = {
   user: { id: string; name: string };
   inviteCode: string;
 };
-import { INK, lineCount, pathD, renderLayer, type Item } from './whiteboard/render-layer';
+import { CanvasLayer, INK, lineCount, pathD, renderLayer, type Item } from './whiteboard/render-layer';
 
 const HINTS: Record<string, string> = {
   cursor:
@@ -97,6 +98,14 @@ export function Whiteboard(props: Props) {
   );
 }
 
+type ErasureTarget = { bounds: ResizeBounds; cut: ErasureCut };
+type PrecisionErasure = {
+  t: 'precision-erase';
+  radius: number;
+  previous: EraserPoint;
+  targets: Map<string, ErasureTarget>;
+};
+
 type Gesture =
   | { t: 'pan'; sx: number; sy: number; cx: number; cy: number }
   | { t: 'move'; id: string; px: number; py: number; ox: number; oy: number }
@@ -104,7 +113,8 @@ type Gesture =
   | { t: 'draw'; pts: number[]; style: DrawingStyle }
   | { t: 'shape'; x: number; y: number; shape: BoardShape; color: ShapeColor }
   | { t: 'place'; x: number; y: number }
-  | { t: 'erase' };
+  | { t: 'erase' }
+  | PrecisionErasure;
 
 const canvasOrigin = { x: 0, y: 0, s: 1 };
 const legacyImageHeaderHeight = 36;
@@ -117,6 +127,8 @@ function Board({ board, user, inviteCode }: Props) {
   const go = (_: string) => router.push('/dashboard');
   const [, startT] = useTransition();
   const [tool, setTool] = useState<IconName>('cursor');
+  const [eraserMode, setEraserMode] = useState<EraserMode>('object');
+  const [erasePreview, setErasePreview] = useState<ReadonlyMap<string, ErasureTarget> | null>(null);
   const [shape, setShape] = useState<BoardShape>('rect');
   const [shapeColor, setShapeColor] = useState<ShapeColor>('lavender');
   const [drawing, setDrawing] = useState(DEFAULT_DRAWING_STYLE);
@@ -260,7 +272,19 @@ function Board({ board, user, inviteCode }: Props) {
   };
 
   const insert = useMutation(({ storage }, id: string, l: Layer) => {
-    storage.get('layers').set(id, new LiveObject(l));
+    storage.get('layers').set(id, new LiveObject(
+      canErasePrecisely(l.kind) ? { ...l, erasures: new LiveList<ErasureCut>([]) } : l,
+    ));
+  }, []);
+  const commitErasure = useMutation(({ storage }, targets: Map<string, ErasureTarget>) => {
+    const layers = storage.get('layers');
+    for (const [id, { cut }] of targets) {
+      const layer = layers.get(id);
+      if (!layer) continue;
+      const cuts = layer.get('erasures');
+      if (cuts) cuts.push(cut);
+      else layer.set('erasures', new LiveList([cut]));
+    }
   }, []);
   const patch = useMutation(({ storage }, id: string, p: Partial<Layer>) => {
     const layer = storage.get('layers').get(id);
@@ -354,14 +378,29 @@ function Board({ board, user, inviteCode }: Props) {
     const r = ref.current!.getBoundingClientRect();
     return { x: (e.clientX - r.left - cam.x) / cam.s, y: (e.clientY - r.top - cam.y) / cam.s };
   };
-  const hit = (p: { x: number; y: number }) => {
+  const hit = (p: EraserPoint, includeErased = false) => {
     const pad = 6 / cam.s;
     return [...itemsRef.current]
       .reverse()
       .find(
         (l) =>
-          p.x >= l.x - pad && p.x <= l.x + l.w + pad && p.y >= l.y - pad && p.y <= l.y + l.h + pad,
+          p.x >= l.x - pad && p.x <= l.x + l.w + pad && p.y >= l.y - pad && p.y <= l.y + l.h + pad &&
+          (includeErased || !l.erasures?.length || !isPointErased(p, l, l.erasures)),
       );
+  };
+  const sweep = (gesture: PrecisionErasure, point: EraserPoint) => {
+    let changed = false;
+    for (const item of itemsRef.current) {
+      if (!canErasePrecisely(item.kind) || item.w <= 0 || item.h <= 0) continue;
+      const target = gesture.targets.get(item.id);
+      const bounds = target?.bounds ?? item;
+      const cut = extendErasure(bounds, gesture.radius, gesture.previous, point, target?.cut);
+      if (!cut || cut === target?.cut) continue;
+      gesture.targets.set(item.id, { bounds, cut });
+      changed = true;
+    }
+    gesture.previous = point;
+    if (changed) setErasePreview(new Map(gesture.targets));
   };
   const base = (
     kind: Layer['kind'],
@@ -536,9 +575,16 @@ function Board({ board, user, inviteCode }: Props) {
     } else if (tool === 'text' || tool === 'link') {
       g.current = { t: 'place', x: p.x, y: p.y };
     } else if (tool === 'eraser') {
-      g.current = { t: 'erase' };
-      const h = hit(p);
-      if (h) remove([h.id]);
+      if (eraserMode === 'precision') {
+        const gesture: PrecisionErasure = { t: 'precision-erase', radius: PRECISION_ERASER_RADIUS / cam.s, previous: p, targets: new Map() };
+        g.current = gesture;
+        if (mySelRef.current.length) update({ selection: [] });
+        sweep(gesture, p);
+      } else {
+        g.current = { t: 'erase' };
+        const h = hit(p, true);
+        if (h) remove([h.id]);
+      }
     }
   };
 
@@ -581,9 +627,9 @@ function Board({ board, user, inviteCode }: Props) {
     } else if (s.t === 'shape')
       setDraft(shapeAt(s, p));
     else if (s.t === 'erase') {
-      const h = hit(p);
+      const h = hit(p, true);
       if (h) remove([h.id]);
-    }
+    } else if (s.t === 'precision-erase') sweep(s, p);
   };
 
   const pointerFrame = usePointerFrame(applyMove);
@@ -591,20 +637,25 @@ function Board({ board, user, inviteCode }: Props) {
     if (activePointer.current !== null && activePointer.current !== event.pointerId) return;
     const sample = { clientX: event.clientX, clientY: event.clientY };
     const gesture = g.current?.t;
-    if (gesture === 'draw' || gesture === 'erase' || gesture === 'shape') applyMove(sample);
+    if (gesture === 'draw' || gesture === 'erase' || gesture === 'precision-erase' || gesture === 'shape') applyMove(sample);
     else pointerFrame.push(sample);
   };
 
   const finishPointer = (event: React.PointerEvent, cancelled = false) => {
     if (activePointer.current !== event.pointerId) return;
     const s = g.current;
-    if (!cancelled && (s?.t === 'pan' || s?.t === 'move' || s?.t === 'resize')) {
+    if (!cancelled && (s?.t === 'pan' || s?.t === 'move' || s?.t === 'resize' || s?.t === 'precision-erase')) {
       pointerFrame.push({ clientX: event.clientX, clientY: event.clientY });
     }
     pointerFrame.flush();
     activePointer.current = null;
     g.current = null;
     if (!s) return;
+    if (s.t === 'precision-erase') {
+      if (!cancelled && s.targets.size) commitErasure(s.targets);
+      setErasePreview(null);
+      return;
+    }
     if (cancelled) {
       if (s.t === 'draw') {
         setPen(null);
@@ -658,6 +709,7 @@ function Board({ board, user, inviteCode }: Props) {
   };
 
   const edit = (e: React.MouseEvent) => {
+    if (tool === 'eraser') return;
     const h = hit(world(e));
     if (h && h.kind !== 'path') {
       update({ selection: [h.id] });
@@ -687,7 +739,7 @@ function Board({ board, user, inviteCode }: Props) {
   };
 
   return (
-    <div className={`whiteboard tool-${tool}`} data-drawing-tool={drawing.tool}>
+    <div className={`whiteboard tool-${tool}`} data-drawing-tool={drawing.tool} data-eraser-mode={eraserMode}>
       <header className="board-topbar">
         <button
           className="board-home"
@@ -731,6 +783,8 @@ function Board({ board, user, inviteCode }: Props) {
       <BoardToolbar
         tool={tool}
         drawing={drawing}
+        eraserMode={eraserMode}
+        onEraserMode={setEraserMode}
         shape={shape}
         shapeColor={tool === 'shapes' ? shapeColor : selectedShape ? selectedShape.shapeColor ?? 'blue' : null}
         onPick={setTool}
@@ -802,9 +856,7 @@ function Board({ board, user, inviteCode }: Props) {
           }}
         >
           <g transform={`translate(${cam.x} ${cam.y}) scale(${cam.s})`}>
-            {items.map((l) => (
-              <g key={l.id} className="board-layer-enter">{renderLayer(l, editing)}</g>
-            ))}
+            {items.map((l) => <CanvasLayer key={l.id} item={l} editing={editing === l.id} preview={erasePreview?.get(l.id)?.cut} />)}
             {draft && renderLayer({ ...draft, id: 'draft' })}
             {pen && (
               <path d={pathD(pen.points, pen.style.width, pen.style.tool)} fill={pen.style.color}
@@ -868,7 +920,7 @@ function Board({ board, user, inviteCode }: Props) {
                 duplicate={() => duplicateWidget(w)}
                 remove={() => {
                   removeWidget(w.id);
-                  showRemoval([{ ...w, h: w.isCollapsed ? 36 : w.h }]);
+                  showRemoval([{ ...w, h: w.isCollapsed ? widgetHeaderHeight(w, def.defaultSize, cam.s) : w.h }]);
                 }}
               />
             );
@@ -1022,7 +1074,9 @@ function Board({ board, user, inviteCode }: Props) {
         </button>
       </div>
       <div className="board-hint">
-        {HINTS[tool] ?? HINTS.cursor}
+        {tool === 'eraser' && eraserMode === 'precision'
+          ? 'Drag to erase parts of drawings and shapes.'
+          : HINTS[tool] ?? HINTS.cursor}
       </div>
     </div>
   );

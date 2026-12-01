@@ -81,6 +81,28 @@ export type SlashBridge = {
   onExit: () => void;
 };
 
+export function getSlashMenuPosition({ width, top, bottom, anchor, menuWidth, menuHeight }: {
+  width: number;
+  top: number;
+  bottom: number;
+  anchor: { x: number; top: number; bottom: number };
+  menuWidth: number;
+  menuHeight: number;
+}) {
+  if (anchor.bottom < top || anchor.top > bottom) return null;
+  const gap = 6;
+  const below = bottom - anchor.bottom - gap * 2;
+  const above = anchor.top - top - gap * 2;
+  const placeBelow = below >= menuHeight || below >= above;
+  const maxHeight = Math.min(menuHeight, placeBelow ? below : above);
+  if (maxHeight <= 0) return null;
+  return {
+    left: Math.min(Math.max(gap, anchor.x), Math.max(gap, width - menuWidth - gap)),
+    top: placeBelow ? anchor.bottom + gap : anchor.top - gap - maxHeight,
+    maxHeight,
+  };
+}
+
 export const SlashCommand = Extension.create<{ bridge: SlashBridge | null }>({
   name: "slashCommand",
   addOptions() {

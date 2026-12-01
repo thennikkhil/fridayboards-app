@@ -34,6 +34,8 @@ export type WidgetProps = {
   updateData: (patch: WidgetData) => void
   widgetId: string
   scale: number
+  width: number
+  height: number
   isLocked: boolean
 }
 export type WidgetDef = {

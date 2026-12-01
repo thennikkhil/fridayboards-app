@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useState, type CSSProperties, type FormEvent } from "react"
 import { Hourglass, Pause, Play, RotateCcw, Target, Timer } from "lucide-react"
 import {
   DEFAULT_BOARD_TIMER, formatTimerClock, parseTimerDuration, readBoardTimer,
@@ -31,6 +31,7 @@ export function BoardTimer({ data, updateData }: WidgetProps) {
   const draft = durationDraft?.key === draftKey ? durationDraft.value : null
   const draftSeconds = draft === null ? null : parseTimerDuration(draft)
   const secondsToShow = startedAt === null && elapsedMs === 0 ? draftSeconds ?? reading.seconds : reading.seconds
+  const clock = formatTimerClock(secondsToShow)
 
   useEffect(() => {
     if (startedAt === null) return
@@ -93,7 +94,9 @@ export function BoardTimer({ data, updateData }: WidgetProps) {
         </div>
       )}
       <div className="board-timer-clock" role="timer" aria-label={mode === "stopwatch" ? "Elapsed time" : "Time remaining"}>
-        {formatTimerClock(secondsToShow)}
+        <span className="board-timer-digits" style={{ "--timer-digit-width": `${145 / clock.length}cqw` } as CSSProperties}>
+          {clock}
+        </span>
       </div>
       {reading.finished && (
         <div className="board-timer-result">

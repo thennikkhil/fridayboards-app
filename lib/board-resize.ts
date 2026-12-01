@@ -1,6 +1,22 @@
 export const RESIZE_HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const
 export type ResizeHandle = (typeof RESIZE_HANDLES)[number]
 export type ResizeBounds = { x: number; y: number; w: number; h: number }
+export const DEFAULT_WIDGET_HEADER_HEIGHT = 40
+
+export function widgetHeaderHeight(
+  { w, h }: Pick<ResizeBounds, "w" | "h">,
+  defaultSize: { w: number; h: number },
+  zoom: number,
+) {
+  const growth = Math.max(w / defaultSize.w, h / defaultSize.h)
+  const sizeScale = Math.min(1.65, Math.max(0.85, 1 + (growth - 1) * 0.7))
+  // Keep controls usable when zoomed out while reserving room for the title and body.
+  return Math.round(DEFAULT_WIDGET_HEADER_HEIGHT * Math.min(
+    Math.max(sizeScale, 0.85 / zoom),
+    w / 245,
+    h / (2 * DEFAULT_WIDGET_HEADER_HEIGHT),
+  ))
+}
 
 export function sameBounds(a: ResizeBounds, b: ResizeBounds) {
   return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h

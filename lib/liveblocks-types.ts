@@ -1,6 +1,7 @@
-import type { LiveMap, LiveObject, LsonObject } from '@liveblocks/client';
+import type { LiveList, LiveMap, LiveObject, LsonObject } from '@liveblocks/client';
 import type { BoardShape, ShapeColor } from './board-shapes';
 import type { DrawingStyle, DrawingTool } from './board-drawing';
+import type { ErasureCut } from './board-eraser';
 export type Layer = {
   kind: 'path' | BoardShape | 'text' | 'note' | 'image';
   x: number;
@@ -18,6 +19,7 @@ export type Layer = {
   pathHeight?: number;
   drawingTool?: DrawingTool;
   strokeWidth?: number;
+  erasures?: LiveList<ErasureCut>;
   createdAt: number;
 };
 

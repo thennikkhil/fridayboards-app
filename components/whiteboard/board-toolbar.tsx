@@ -2,12 +2,13 @@
 
 import { useState } from "react"
 import {
-  Cylinder, Ellipse, Eraser, FileText, ImagePlus, MousePointer2, NotebookPen,
+  CircleDashed, Cylinder, Ellipse, Eraser, FileText, ImagePlus, MousePointer2, NotebookPen,
   PanelLeft, Pencil, PenLine, PenTool, Play, RectangleHorizontal, Shapes, StickyNote, Timer, Triangle, Type, Video,
 } from "lucide-react"
 import type { IconName } from "../ui-kit"
 import { SHAPE_COLORS, type BoardShape, type ShapeColor } from "@/lib/board-shapes"
 import { DRAWING_COLORS, MAX_STROKE_WIDTH, type DrawingStyle } from "@/lib/board-drawing"
+import type { EraserMode } from "@/lib/board-eraser"
 
 const drawTools = [
   { id: "cursor", label: "Select", key: "V", icon: MousePointer2 },
@@ -22,16 +23,22 @@ const shapes = [
   { id: "ellipse", label: "Ellipse", icon: Ellipse },
   { id: "cylinder", label: "Cylinder", icon: Cylinder },
 ] as const
+const erasers = [
+  { id: "object", label: "Whole object", icon: Eraser },
+  { id: "precision", label: "Precision", icon: CircleDashed },
+] as const
 
-export function BoardToolbar({ tool, drawing, shape, shapeColor, onPick, onDrawing, onShape, onShapeColor, onImage, onPdf, onWidget }: {
+export function BoardToolbar({ tool, drawing, shape, shapeColor, eraserMode, onPick, onDrawing, onShape, onShapeColor, onEraserMode, onImage, onPdf, onWidget }: {
   tool: IconName
   drawing: DrawingStyle
   shape: BoardShape
   shapeColor: ShapeColor | null
+  eraserMode: EraserMode
   onPick: (tool: IconName) => void
   onDrawing: (style: DrawingStyle) => void
   onShape: (shape: BoardShape) => void
   onShapeColor: (color: ShapeColor) => void
+  onEraserMode: (mode: EraserMode) => void
   onImage: () => void
   onPdf: () => void
   onWidget: (type: string) => void
@@ -55,7 +62,9 @@ export function BoardToolbar({ tool, drawing, shape, shapeColor, onPick, onDrawi
         <div className="board-tool-group" data-tone="draw" role="group" aria-label="Draw and edit">
           <h2>Draw &amp; edit</h2>
           {drawTools.map(({ id, label, key, icon }) => {
-            const ToolIcon = id === "pen" && drawing.tool === "pencil" ? Pencil : icon
+            const ToolIcon = id === "pen" && drawing.tool === "pencil" ? Pencil
+              : id === "eraser" && eraserMode === "precision" ? CircleDashed
+              : icon
             return (
               <div key={id}>
                 <button className="board-tool" type="button" title={`${label} (${key})`} aria-label={label}
@@ -103,6 +112,15 @@ export function BoardToolbar({ tool, drawing, shape, shapeColor, onPick, onDrawi
                     {shapes.map(({ id, label, icon: ShapeIcon }) => (
                       <button key={id} type="button" aria-pressed={id === shape} title={label} aria-label={label} onClick={() => onShape(id)}>
                         <ShapeIcon size={16} aria-hidden="true" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {id === "eraser" && tool === "eraser" && (
+                  <div className="board-drawing-options board-brush-picker board-eraser-options" role="group" aria-label="Eraser mode">
+                    {erasers.map(({ id, label, icon: EraserIcon }) => (
+                      <button key={id} type="button" title={label} aria-label={label} aria-pressed={eraserMode === id} onClick={() => onEraserMode(id)}>
+                        <EraserIcon size={14} aria-hidden="true" /><span className="board-tool-label">{label}</span>
                       </button>
                     ))}
                   </div>

@@ -1,12 +1,10 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { ChevronDown, ChevronUp, Copy, GripVertical, Lock, LockOpen, Trash2 } from 'lucide-react'
-import { resizeBounds, sameBounds, type ResizeBounds, type ResizeHandle } from '@/lib/board-resize'
+import { DEFAULT_WIDGET_HEADER_HEIGHT, resizeBounds, sameBounds, widgetHeaderHeight, type ResizeBounds, type ResizeHandle } from '@/lib/board-resize'
 import { usePointerFrame } from '@/lib/utils/use-pointer-frame'
 import { ResizeHandles } from '../whiteboard/resize-handles'
 import type { WSnap, WidgetDef, WidgetData } from './registry'
-
-const BAR = 36
 
 type WidgetGesture = {
   pointerId: number
@@ -110,6 +108,7 @@ export function WidgetShell({ w, def, scale, focused, color, stackOrder, onFocus
   const LockIcon = w.isLocked ? Lock : LockOpen
   const CollapseIcon = w.isCollapsed ? ChevronDown : ChevronUp
   const noDrag = { onPointerDown: (e: React.PointerEvent) => e.stopPropagation() }
+  const headerHeight = widgetHeaderHeight(w, def.defaultSize, scale)
 
   return (
     <div
@@ -118,9 +117,10 @@ export function WidgetShell({ w, def, scale, focused, color, stackOrder, onFocus
       onPointerDown={(e) => { e.stopPropagation(); onFocus() }}
       onDoubleClick={(e) => e.stopPropagation()}
       style={{
-        position: 'absolute', left: w.x, top: w.y, width: w.w, height: w.isCollapsed ? BAR : w.h,
+        position: 'absolute', left: w.x, top: w.y, width: w.w, height: w.isCollapsed ? headerHeight : w.h,
         zIndex: stackOrder,
-      }}
+        '--widget-chrome-pixel': `${headerHeight / DEFAULT_WIDGET_HEADER_HEIGHT}px`,
+      } as CSSProperties}
     >
       <div className="board-widget" data-widget={w.widgetType} style={{ outline: focused ? `2px solid ${color}` : undefined }}>
         <div
@@ -128,7 +128,7 @@ export function WidgetShell({ w, def, scale, focused, color, stackOrder, onFocus
           data-dragging={busy}
           data-locked={w.isLocked}
           onPointerDown={(event) => start(event)} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
-          style={{ height: BAR }}
+          style={{ height: headerHeight }}
         >
           <GripVertical className="board-widget-grip" size={15} aria-hidden="true" />
           <span className="board-widget-type"><WidgetIcon size={14} aria-hidden="true" /></span>
@@ -154,7 +154,8 @@ export function WidgetShell({ w, def, scale, focused, color, stackOrder, onFocus
         </div>
         {!w.isCollapsed && (
           <div ref={body} className="board-widget-body" data-canvas-ignore>
-            <C data={w.data} updateData={updateData} widgetId={w.id} scale={scale} isLocked={w.isLocked} />
+            <C data={w.data} updateData={updateData} widgetId={w.id} scale={scale}
+              width={w.w} height={w.h - headerHeight} isLocked={w.isLocked} />
             {busy && <div className="board-widget-drag-shield" />}
           </div>
         )}

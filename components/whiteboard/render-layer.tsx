@@ -1,11 +1,12 @@
 import getStroke from 'perfect-freehand';
-import type { CSSProperties } from 'react';
+import { memo, useId, useMemo, type CSSProperties } from 'react';
 import type { Layer } from '@/lib/liveblocks-types';
 import { SHAPE_COLORS } from '@/lib/board-shapes';
 import { DEFAULT_DRAWING_STYLE, MAX_STROKE_WIDTH, type DrawingTool } from '@/lib/board-drawing';
+import type { ErasureCut } from '@/lib/board-eraser';
 import { ImageLayer } from './image-layer';
 
-export type Item = Layer & { id: string };
+export type Item = Omit<Layer, 'erasures'> & { id: string; erasures?: readonly ErasureCut[] };
 
 export const INK = '#24231f';
 
@@ -33,7 +34,35 @@ export function pathD(flat: number[], width = DEFAULT_DRAWING_STYLE.width, tool?
 
 export const lineCount = (t = '') => t.split('\n').length;
 
-export function renderLayer(l: Item, hide: string | null = null) {
+export const CanvasLayer = memo(function CanvasLayer({ item, editing, preview }: {
+  item: Item;
+  editing: boolean;
+  preview?: ErasureCut;
+}) {
+  const maskId = useId();
+  const content = useMemo(() => renderLayer(item, editing ? item.id : null), [item, editing]);
+  const cuts = preview ? [...(item.erasures ?? []), preview] : item.erasures;
+  if (!cuts?.length) return <g className="board-layer-enter">{content}</g>;
+
+  const pad = 4;
+  const maskBox = { x: item.x - pad, y: item.y - pad, width: item.w + 2 * pad, height: item.h + 2 * pad };
+  return (
+    <g className="board-layer-enter">
+      <mask id={maskId} maskUnits="userSpaceOnUse" {...maskBox}>
+        <rect {...maskBox} fill="white" />
+        {cuts.map(({ width, height, radius, paths }, index) => (
+          <path key={index}
+            d={paths.map(([x, y, ...otherPoints]) => `M${x} ${y} L${otherPoints.join(' ')}`).join(' ')}
+            transform={`translate(${item.x} ${item.y}) scale(${item.w / width} ${item.h / height})`}
+            fill="none" stroke="black" strokeWidth={2 * radius} strokeLinecap="round" strokeLinejoin="round" />
+        ))}
+      </mask>
+      <g mask={`url(#${maskId})`}>{content}</g>
+    </g>
+  );
+});
+
+export function renderLayer(l: Omit<Item, 'erasures'>, hide: string | null = null) {
   if (l.kind === 'image') return <ImageLayer key={`${l.id}:${l.fileId}`} item={l} />;
   const hidden = hide === l.id; // text is being edited in the overlay
   if (l.kind === 'path')

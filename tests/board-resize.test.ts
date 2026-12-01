@@ -1,8 +1,26 @@
 import { describe, expect, it } from "vitest"
-import { resizeBounds, type ResizeHandle } from "../lib/board-resize"
+import { resizeBounds, widgetHeaderHeight, type ResizeHandle } from "../lib/board-resize"
 
 const start = { x: 100, y: 200, w: 160, h: 80 }
 const limits = { minSize: { w: 30, h: 20 } }
+
+describe("widget header sizing", () => {
+  const pdfSize = { w: 640, h: 820 }
+
+  it("grows when either widget dimension is enlarged", () => {
+    expect(widgetHeaderHeight(pdfSize, pdfSize, 1)).toBe(40)
+    expect(widgetHeaderHeight({ ...pdfSize, w: 960 }, pdfSize, 1)).toBe(54)
+    expect(widgetHeaderHeight({ ...pdfSize, h: 1230 }, pdfSize, 1)).toBe(54)
+  })
+
+  it("keeps controls usable on a large widget when zoomed out", () => {
+    expect(widgetHeaderHeight({ w: 1280, h: 1640 }, pdfSize, 0.25) * 0.25).toBe(34)
+  })
+
+  it("keeps the header within the width of a narrow widget", () => {
+    expect(widgetHeaderHeight({ w: 250, h: 1400 }, pdfSize, 0.25)).toBe(41)
+  })
+})
 
 describe("canvas resize handles", () => {
   it.each<[ResizeHandle, number, number, number, number]>([
