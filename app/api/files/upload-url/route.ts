@@ -48,7 +48,7 @@ export async function POST(request: Request) {
     })
 
     return Response.json({ fileId: String(file._id), uploadUrl })
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("[files] upload-url failed:", error)
     return jsonError(500, "Couldn't start the upload. Try again in a moment.")
   }

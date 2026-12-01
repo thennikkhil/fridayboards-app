@@ -1,4 +1,5 @@
 "use client"
+import { TriangleAlert, X, ArrowRight, ChartNoAxesColumnIncreasing } from "lucide-react"
 import { useEffect, useRef, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { createBoard, getSpaceInvite } from "@/app/actions"
@@ -31,7 +32,7 @@ function ErrorBanner({ message, onDismiss }: { message: string; onDismiss: () =>
         marginBottom: 12,
       }}
     >
-      <span style={{ fontSize: 16 }}>⚠</span>
+      <TriangleAlert size="16" aria-hidden="true" />
       {message}
       <button
         onClick={onDismiss}
@@ -45,7 +46,7 @@ function ErrorBanner({ message, onDismiss }: { message: string; onDismiss: () =>
         }}
         aria-label="Dismiss"
       >
-        ×
+        <X size={14} aria-hidden="true" />
       </button>
     </div>
   )
@@ -169,7 +170,7 @@ export function CreateBoard({ initialTemplate }: { initialTemplate?: string }) {
             "Opening dashboard…"
           ) : (
             <>
-              Close <span>×</span>
+              Close <X size="1em" aria-hidden="true" />
             </>
           )}
         </button>
@@ -202,7 +203,9 @@ export function CreateBoard({ initialTemplate }: { initialTemplate?: string }) {
                       <>
                         <span>IDEA</span>
                         <i>WHY?</i>
-                        <b>→</b>
+                        <b>
+                          <ArrowRight size="1em" aria-hidden="true" />
+                        </b>
                       </>
                     )}
                     {kind === "study" && (
@@ -241,7 +244,9 @@ export function CreateBoard({ initialTemplate }: { initialTemplate?: string }) {
                           <br />
                           01
                         </div>
-                        <div className="retro-lines">▂▅▇▃▆</div>
+                        <div className="retro-lines">
+                          <ChartNoAxesColumnIncreasing size="1em" aria-hidden="true" />
+                        </div>
                       </>
                     )}
                     {selected === title && (

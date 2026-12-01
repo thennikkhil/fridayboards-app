@@ -1,7 +1,8 @@
 import dynamic from "next/dynamic"
 import type { ComponentType } from "react"
 import { FileText, Hash, NotebookPen, Play, Timer, Video, type LucideIcon } from "lucide-react"
-import { DEFAULT_BOARD_TIMER } from "@/lib/board-timer"
+import type { YouTubePlayback } from "./youtube-player"
+import { DEFAULT_BOARD_TIMER, type BoardTimerState } from "@/lib/board-timer"
 import { BoardTimer } from "./board-timer"
 import { Counter } from "./counter"
 import { YouTube } from "./youtube"
@@ -28,7 +29,7 @@ const PdfWidgetComponent = dynamic(() => import("./pdf").then((mod) => mod.pdfWi
 }) as ComponentType<WidgetProps>
 
 const NotesWidgetComponent = dynamic(
-  () => import("./notes/NotesWidget").then((mod) => mod.NotesWidget),
+  () => import("./notes/notes-widget").then((mod) => mod.NotesWidget),
   {
     ssr: false,
     loading: () => (
@@ -39,7 +40,13 @@ const NotesWidgetComponent = dynamic(
   },
 ) as ComponentType<WidgetProps>
 
-export type WidgetData = Record<string, any>
+export type WidgetData = Partial<YouTubePlayback> & {
+  count?: number
+  label?: string
+  timer?: BoardTimerState
+  fileId?: string | null
+  fileName?: string | null
+}
 export type WidgetProps = {
   data: WidgetData
   updateData: (patch: WidgetData) => void

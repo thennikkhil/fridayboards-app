@@ -74,7 +74,7 @@ async function fetchPdf(fileId: string, signal: AbortSignal) {
     const response = await fetch(url, { signal })
     if (!response.ok) throw new Error("Couldn’t download the PDF from storage.")
     return { kind: "bytes" as const, bytes: new Uint8Array(await response.arrayBuffer()) }
-  } catch (error) {
+  } catch (error: unknown) {
     if (!signal.aborted && error instanceof TypeError) {
       throw new Error("Couldn’t reach file storage. Check your connection and try again.")
     }

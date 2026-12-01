@@ -24,7 +24,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
 
     const url = await presignDownload(file.key, file.name, EXPIRES_IN, file.contentType)
     return Response.json({ url, expiresIn: EXPIRES_IN })
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("[files] url failed:", error)
     return jsonError(500, "Couldn't load the file. Try again in a moment.")
   }

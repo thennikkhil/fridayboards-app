@@ -763,33 +763,6 @@ button {
   color: #777167;
   font-size: 14px;
 }
-.google-btn {
-  width: 100%;
-  height: 48px;
-  background: white;
-  border: 1px solid #cfc9be;
-  border-radius: 8px;
-  margin-top: 28px;
-  font-weight: 600;
-}
-.google-btn span {
-  font: 700 18px serif;
-  color: #4285f4;
-  margin-right: 10px;
-}
-.or {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: #999;
-  font-size: 11px;
-  margin: 22px 0;
-}
-.or span {
-  height: 1px;
-  background: #dedad2;
-  flex: 1;
-}
 .auth-form label {
   display: block;
   font: 700 10px "Space Mono";
@@ -4565,4 +4538,83 @@ body:has(.profile-dialog[open]) {
   .board-drawing-width {
     justify-content: center;
   }
+}
+
+.board-home-spinner {
+  animation: spin 0.7s linear infinite;
+}
+.canvas {
+  touch-action: none;
+}
+.board-drop-hint {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 20;
+  padding: 0.5rem 0.9rem;
+  border-radius: 999px;
+  background: rgba(36, 35, 31, 0.86);
+  color: white;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  pointer-events: none;
+}
+.board-layer-plane {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.board-widget-plane {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.board-live-cursor {
+  position: absolute;
+  right: auto;
+  bottom: auto;
+  transform: none;
+  pointer-events: none;
+}
+.board-layer-editor {
+  position: absolute;
+  font-family: "DM Sans", sans-serif;
+  font-weight: 500;
+  color: #24231f;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  resize: none;
+  overflow: hidden;
+  padding: 0;
+  margin: 0;
+  text-align: left;
+  z-index: 5;
+}
+.board-layer-editor[data-centered] {
+  text-align: center;
+}
+
+.board-card {
+  transition: opacity 0.2s;
+}
+.board-card.opening {
+  opacity: 0.6;
+}
+.board-thumbnail-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.film i {
+  display: inline-flex;
 }

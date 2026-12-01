@@ -70,7 +70,7 @@ export function CanvasUploadDialog({
         remaining.shift()
       }
       dialog.current?.close()
-    } catch (cause) {
+    } catch (cause: unknown) {
       setFiles(remaining)
       setError(
         cause instanceof TypeError

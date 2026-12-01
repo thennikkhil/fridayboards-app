@@ -1,4 +1,5 @@
 "use client"
+import { Heart, Sparkle, Music, Smile } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { Icon, Logo } from "./ui-kit"
 
@@ -86,7 +87,9 @@ export function Landing() {
                   <br />
                   felt like playing?
                 </span>
-                <div className="note-smile">⌣</div>
+                <div className="note-smile">
+                  <Smile size="1em" aria-hidden="true" />
+                </div>
               </div>
               <div className="mini-card">
                 <div className="sunset" />
@@ -103,7 +106,10 @@ export function Landing() {
               </svg>
             </div>
             <div className="floating-comment">
-              this feels right! <b>♡</b>
+              this feels right!{" "}
+              <b>
+                <Heart size="1em" aria-hidden="true" />
+              </b>
             </div>
             <div className="sticker flower">
               <i />
@@ -118,11 +124,17 @@ export function Landing() {
 
         <section className="ticker">
           <span>Brainstorm together</span>
-          <b>✦</b>
+          <b>
+            <Sparkle size="1em" aria-hidden="true" />
+          </b>
           <span>Study visually</span>
-          <b>✦</b>
+          <b>
+            <Sparkle size="1em" aria-hidden="true" />
+          </b>
           <span>Make ideas move</span>
-          <b>✦</b>
+          <b>
+            <Sparkle size="1em" aria-hidden="true" />
+          </b>
           <span>Stay in your flow</span>
         </section>
 
@@ -175,7 +187,9 @@ export function Landing() {
               <h3>Set the mood</h3>
               <p>Embed videos, play focus beats, and make study time feel less like a chore.</p>
               <div className="feature-art player">
-                <div className="album">♫</div>
+                <div className="album">
+                  <Music size="1em" aria-hidden="true" />
+                </div>
                 <div>
                   <b>soft focus radio</b>
                   <small>study club · 2:31</small>

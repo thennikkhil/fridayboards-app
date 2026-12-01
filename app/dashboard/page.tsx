@@ -36,7 +36,7 @@ export default async function DashboardPage({
           .sort({ updatedAt: -1 })
           .lean<BoardDoc[]>(),
     view === "shared" || view === "favorites" ? listDirectShares(user.id, current.id) : [],
-    trashView ? [] : Favorite.find({ userId: user.id }).lean<any[]>(),
+    trashView ? [] : Favorite.find({ userId: user.id }).lean(),
     trashView ? listRecycleBin(user.id, list) : [],
   ])
   const favSet = new Set(favs.map((f) => f.boardId))

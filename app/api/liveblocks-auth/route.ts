@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
     return new Response("Bad Request", { status: 400 })
   try {
     await assertBoardMember(session.user.id, room)
-  } catch (error) {
+  } catch (error: unknown) {
     if (error instanceof BoardAccessError) return new Response("Forbidden", { status: 403 })
     throw error
   }

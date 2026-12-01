@@ -9,7 +9,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ boa
 
   try {
     await assertBoardMember(user.id, boardId)
-  } catch (error) {
+  } catch (error: unknown) {
     if (error instanceof BoardAccessError) return new Response(null, { status: 404, headers })
     throw error
   }

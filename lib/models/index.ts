@@ -1,9 +1,11 @@
 import mongoose, { Schema, models, model } from "mongoose"
 import { spaceIcons } from "@/lib/space-icons"
 
+import type { WorkspaceDoc, MembershipDoc, BoardDoc, FavoriteDoc, YouTubeCacheDoc } from "./types"
+
 const opts = { timestamps: true }
 
-const workspaceSchema = new Schema(
+const workspaceSchema = new Schema<WorkspaceDoc>(
   {
     name: { type: String, required: true },
     ownerId: { type: String, required: true },
@@ -13,7 +15,7 @@ const workspaceSchema = new Schema(
   },
   opts,
 )
-const membershipSchema = new Schema(
+const membershipSchema = new Schema<MembershipDoc>(
   {
     workspaceId: { type: String, required: true },
     userId: { type: String, required: true, index: true },
@@ -24,7 +26,7 @@ const membershipSchema = new Schema(
 workspaceSchema.index({ deletedAt: 1 })
 membershipSchema.index({ workspaceId: 1, userId: 1 }, { unique: true })
 
-const boardSchema = new Schema(
+const boardSchema = new Schema<BoardDoc>(
   {
     workspaceId: { type: String, required: true },
     title: { type: String, required: true },
@@ -52,25 +54,32 @@ if (
   mongoose.deleteModel("Board")
 }
 
-const favoriteSchema = new Schema(
+const favoriteSchema = new Schema<FavoriteDoc>(
   { userId: { type: String, required: true }, boardId: { type: String, required: true } },
   opts,
 )
 favoriteSchema.index({ userId: 1, boardId: 1 }, { unique: true })
 
 export const Workspace =
-  (models.Workspace as mongoose.Model<any>) || model("Workspace", workspaceSchema)
+  (models.Workspace as mongoose.Model<WorkspaceDoc> | undefined) ||
+  model<WorkspaceDoc>("Workspace", workspaceSchema)
 export const Membership =
-  (models.Membership as mongoose.Model<any>) || model("Membership", membershipSchema)
-export const Board = (models.Board as mongoose.Model<any>) || model("Board", boardSchema)
+  (models.Membership as mongoose.Model<MembershipDoc> | undefined) ||
+  model<MembershipDoc>("Membership", membershipSchema)
+export const Board =
+  (models.Board as mongoose.Model<BoardDoc> | undefined) || model<BoardDoc>("Board", boardSchema)
 export const Favorite =
-  (models.Favorite as mongoose.Model<any>) || model("Favorite", favoriteSchema)
+  (models.Favorite as mongoose.Model<FavoriteDoc> | undefined) ||
+  model<FavoriteDoc>("Favorite", favoriteSchema)
 export { FileModel } from "./file"
 
-const ytCacheSchema = new Schema(
+const ytCacheSchema = new Schema<YouTubeCacheDoc>(
   {
     query: { type: String, required: true, unique: true },
-    results: { type: Array, default: [] },
+    results: {
+      type: [{ _id: false, id: String, title: String, thumb: String, channel: String }],
+      default: [],
+    },
     resultLimit: Number,
     expiresAt: { type: Date, required: true },
   },
@@ -80,4 +89,6 @@ ytCacheSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 })
 if (models.YtCache && !models.YtCache.schema.path("resultLimit")) {
   mongoose.deleteModel("YtCache")
 }
-export const YtCache = (models.YtCache as mongoose.Model<any>) || model("YtCache", ytCacheSchema)
+export const YtCache =
+  (models.YtCache as mongoose.Model<YouTubeCacheDoc> | undefined) ||
+  model<YouTubeCacheDoc>("YtCache", ytCacheSchema)

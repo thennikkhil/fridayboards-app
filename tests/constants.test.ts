@@ -4,7 +4,7 @@ import { MAX_CALL_PARTICIPANTS, ROOM_ID_REGEX, newRoomId } from "@/lib/livekit-c
 import { MAX_PDF_BYTES } from "@/lib/pdf-constants"
 
 describe("colorFor", () => {
-  it("is deterministic and always returns a palette colour", () => {
+  it("is deterministic and always returns a palette color", () => {
     expect(colorFor("user-1")).toBe(colorFor("user-1"))
     expect(PALETTE).toContain(colorFor("anyone"))
   })

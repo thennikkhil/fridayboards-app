@@ -59,7 +59,7 @@ function CallWidgetEntry({ widgetId }: WidgetProps) {
           throw new Error("The call service returned an invalid response.")
         }
         setTicket({ token: body.token, serverUrl: body.serverUrl, withCamera })
-      } catch (error) {
+      } catch (error: unknown) {
         toast.error(error instanceof Error ? error.message : "Couldn't join the call.")
       } finally {
         setJoining(false)
@@ -118,7 +118,7 @@ function CallWidgetEntry({ widgetId }: WidgetProps) {
 export const callWidget = {
   type: "call",
   name: "Video call",
-  icon: "📹",
+  icon: Video,
   defaultSize: { w: 560, h: 420 },
   minSize: { w: 320, h: 260 },
   initialData: () => ({}),

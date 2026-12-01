@@ -55,3 +55,14 @@ it("reuses a current cache entry even when YouTube returned fewer matches", asyn
   )
   expect(fetchVideo).not.toHaveBeenCalled()
 })
+
+it("returns a gateway error without caching a malformed YouTube result", async () => {
+  findOne.mockReturnValue({ lean: async () => null })
+  vi.stubEnv("YOUTUBE_API_KEY", "test-key")
+  vi.stubGlobal("fetch", async () => Response.json({ items: [{ id: {}, snippet: {} }] }))
+
+  const response = await GET(new NextRequest("http://localhost/api/youtube/search?q=biology"))
+
+  expect(response.status).toBe(502)
+  expect(updateOne).not.toHaveBeenCalled()
+})

@@ -46,7 +46,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ fil
     file.sizeBytes = size
     await file.save()
     return Response.json({ fileId })
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("[files] confirm failed:", error)
     return jsonError(500, "Couldn't finish the upload. Try again in a moment.")
   }

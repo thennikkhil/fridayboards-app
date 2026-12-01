@@ -6,11 +6,11 @@ import { nanoid } from "nanoid"
 import type { WidgetProps } from "./registry"
 import { YouTubePlayer, type YouTubePlayback } from "./youtube-player"
 
-type Result = { id: string; title: string; thumb: string; channel: string }
+import type { YouTubeResult } from "@/lib/models/types"
 type SearchState =
   | { kind: "idle" | "loading" }
   | { kind: "error"; message: string }
-  | { kind: "results"; query: string; videos: Result[] }
+  | { kind: "results"; query: string; videos: YouTubeResult[] }
 
 const linkInput =
   /^(?:https?:\/\/|(?:www\.|m\.|music\.)?youtube\.com\/|(?:www\.)?youtube-nocookie\.com\/|youtu\.be\/)/i
@@ -39,7 +39,15 @@ export function parseYouTubeLink(text: string) {
 }
 
 export function YouTube({ data, updateData }: WidgetProps) {
-  const playback = data as YouTubePlayback
+  const playback: YouTubePlayback = {
+    videoId: data.videoId ?? "",
+    videoTitle: data.videoTitle,
+    videoChannel: data.videoChannel,
+    isPlaying: data.isPlaying ?? false,
+    positionSec: data.positionSec ?? 0,
+    updatedAt: data.updatedAt ?? 0,
+    by: data.by ?? "",
+  }
   const [clientId] = useState(() => nanoid(8))
   const [changing, setChanging] = useState(false)
   const [query, setQuery] = useState("")
@@ -90,12 +98,12 @@ export function YouTube({ data, updateData }: WidgetProps) {
       })
       const body = (await response.json().catch(() => null)) as {
         error?: string
-        results?: Result[]
+        results?: YouTubeResult[]
       } | null
       if (!response.ok || !body) throw new Error(body?.error ?? "Couldn’t search YouTube.")
       if (!controller.signal.aborted)
         setSearch({ kind: "results", query: text, videos: body.results ?? [] })
-    } catch (error) {
+    } catch (error: unknown) {
       if (!controller.signal.aborted) {
         setSearch({
           kind: "error",

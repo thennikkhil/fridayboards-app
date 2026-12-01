@@ -1,14 +1,4 @@
 {
-  "app/api/youtube/search/route.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    }
-  },
-  "app/dashboard/page.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "components/auth.tsx": {
     "react/no-unescaped-entities": {
       "count": 2
@@ -24,17 +14,6 @@
       "count": 1
     }
   },
-  "components/whiteboard.tsx": {
-    "react-hooks/immutability": {
-      "count": 1
-    },
-    "react-hooks/purity": {
-      "count": 1
-    },
-    "react-hooks/refs": {
-      "count": 6
-    }
-  },
   "components/widgets/board-timer.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
@@ -45,14 +24,9 @@
       "count": 2
     }
   },
-  "components/widgets/notes/NotesWidget.tsx": {
+  "components/widgets/notes/notes-widget.tsx": {
     "react-hooks/refs": {
       "count": 3
-    }
-  },
-  "components/widgets/registry.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
     }
   },
   "components/widgets/use-canvas-media.ts": {
@@ -68,11 +42,6 @@
   "components/widgets/youtube-player.tsx": {
     "react-hooks/refs": {
       "count": 1
-    }
-  },
-  "lib/models/index.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 5
     }
   },
   "lib/utils/use-pointer-frame.ts": {

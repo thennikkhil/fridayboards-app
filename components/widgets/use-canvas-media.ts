@@ -139,7 +139,7 @@ export function useCanvasMedia({
     try {
       await upload()
       toast.success(`${name} added`, { id: notice })
-    } catch (error) {
+    } catch (error: unknown) {
       toast.error(error instanceof Error ? error.message : "Couldn’t add file.", { id: notice })
     }
   }

@@ -12,7 +12,7 @@ const BATCH_SIZE = 10
 async function purgeBoard(id: string) {
   try {
     await liveblocks.deleteRoom(id)
-  } catch (error) {
+  } catch (error: unknown) {
     if (!(error instanceof LiveblocksError && error.status === 404)) throw error
   }
   await deleteBoardFiles(id)
@@ -24,7 +24,7 @@ async function purgeBoards(boards: { _id: unknown }[]) {
   for (const board of boards) {
     try {
       await purgeBoard(String(board._id))
-    } catch (error) {
+    } catch (error: unknown) {
       // Leave the board in storage so a later run can retry unfinished cleanup.
       console.error("Could not purge an expired board", error)
     }
@@ -60,7 +60,7 @@ export async function emptyExpiredTrash() {
         await Workspace.deleteOne({ _id: space._id, ...expired })
       }
     }
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Could not run recycle bin cleanup", error)
   }
 }

@@ -42,7 +42,7 @@ export async function POST(request: Request) {
 
     try {
       await assertBoardMember(session.user.id, boardId)
-    } catch (error) {
+    } catch (error: unknown) {
       if (error instanceof BoardAccessError) {
         return fail(403, "You don't have access to this board.")
       }
@@ -61,7 +61,7 @@ export async function POST(request: Request) {
         maxParticipants: MAX_CALL_PARTICIPANTS,
         emptyTimeout: 300,
       })
-    } catch (error) {
+    } catch (error: unknown) {
       // Concurrent joins can race to create the same room; only that conflict is safe to ignore.
       if (!(error instanceof ServerError) || error.code !== "already_exists") {
         throw error
@@ -83,7 +83,7 @@ export async function POST(request: Request) {
     })
 
     return Response.json({ token: await token.toJwt(), serverUrl })
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("[livekit] token failed:", error)
     return fail(500, "Couldn't start the call. Try again in a moment.")
   }

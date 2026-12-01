@@ -1,28 +1,44 @@
-Hey, This is FridayBoards
-A multi-collabrative board that is designed for students to study in groups .
+# FridayBoards
 
-I am building it to fill in some gaps and problems that i faced in my normal life.
+FridayBoards is a collaborative whiteboard for student study groups. Open a shared board to sketch a diagram, annotate a PDF, or write notes together. Each person can see the group's cursors and edits as they happen.
 
-## Video calls
+## Local setup
 
-Video calls use LiveKit. Create a LiveKit Cloud project, then add its WebSocket
-URL (for example, `wss://your-project.livekit.cloud`), API key, and API secret
-to `.env.local` as `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET`.
-Keep these values server-side; do not prefix them with `NEXT_PUBLIC_`. Add the
-same variables to the deployment environment.
+1. Install Node.js 22 and npm. From the repository root, run `npm ci`.
+2. Copy the environment template with `cp .env.example .env.local`.
+3. Set `MONGODB_URI` to a MongoDB connection string with a database name, such as `mongodb://127.0.0.1:27017/fridayboards`. Set `BETTER_AUTH_URL` to `http://localhost:3000` and generate a private `BETTER_AUTH_SECRET` with `openssl rand -hex 32`.
+4. Set `RESEND_API_KEY` and `EMAIL_FROM` to send signup confirmation and password reset emails. Use a sender address on a domain verified in Resend.
+5. Set `LIVEBLOCKS_SECRET_KEY` to your Liveblocks project's secret key. The shared canvas and notes use Liveblocks rooms.
+6. Run `npm run dev` and open [localhost:3000](http://localhost:3000). Create an account, confirm your email, then create a board from the dashboard. Use **Share** to invite another account and try editing the same board together.
 
-The **Video call** widget is available in the board's widget picker. To test,
-join from two signed-in board members, verify that a non-member cannot join,
-then leave and rejoin. Calls are limited to 8 participants, and each call room
-closes after five minutes with no participants. Camera and microphone remain off
-until a person joins. See [the integration notes](./files/INTEGRATION-CALL.md)
-for the detailed setup and test checklist.
+### Optional widgets and services
 
-## Shared notes
+| Feature               | Configuration                                                                                                                                                                                                                                            |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PDF and image uploads | Set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_BUCKET`. Give the credentials read/write access to the bucket and configure bucket CORS for the app origin, including browser GET and PUT requests and the Content-Type header. |
+| Video calls           | Set `LIVEKIT_URL` to the project's WebSocket URL and provide `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`. Two board members can open the Video call widget to test the room.                                                                              |
+| YouTube search        | Enable the YouTube Data API v3 and set `YOUTUBE_API_KEY`. Pasting a video link works without a search key.                                                                                                                                               |
 
-Add a **Notes** widget from the board's left toolbar to write together. Each
-notes widget has its own Liveblocks-backed document, so its contents sync among
-people in the same board room. Its top toolbar provides font family and size,
-paragraph and heading styles, text emphasis and color, highlighting, alignment,
-lists, and undo/redo. Type `/` in the editor to insert headings, lists, to-do
-checkboxes, quotes, code blocks, or a divider.
+Keep service credentials server-side. Set the same variables in your deployment environment and update `BETTER_AUTH_URL` to its public origin.
+
+## Inside a board
+
+Use the left toolbar to add a **Notes** widget. Each widget has its own shared document. Type `/` for headings, lists, checkboxes, quotes, code blocks, or a divider.
+
+The **Video call** widget supports up to eight participants. Camera and microphone access begins when you join, and an empty room closes after five minutes.
+
+## Working on the app
+
+`app/` contains Next.js routes and server actions. The canvas tools live in `components/whiteboard/`, and the collaborative widgets live in `components/widgets/`. MongoDB document types and schemas live in `lib/models/`.
+
+Run `npm run format` to format changes. CI runs the following checks:
+
+```sh
+npm run format:check
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+
+Start new commit subjects with `feat:` for features, `fix:` for bug fixes, or `chore:` for maintenance.

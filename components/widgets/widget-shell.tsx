@@ -79,7 +79,6 @@ export function WidgetShell({
     e.stopPropagation()
     if (w.isLocked || drag.current || e.button !== 0) return
     e.currentTarget.setPointerCapture(e.pointerId)
-    onFocus()
     gesture(true)
     setBusy(true)
     const bounds = { x: w.x, y: w.y, w: w.w, h: w.h }
@@ -92,7 +91,6 @@ export function WidgetShell({
       bounds,
       lastBounds: bounds,
     }
-    patch({ z: Date.now() })
   }
   const pointerFrame = usePointerFrame(
     ({ clientX, clientY }: { clientX: number; clientY: number }) => {
@@ -149,10 +147,11 @@ export function WidgetShell({
     <div
       className="board-widget-frame"
       data-focused={focused}
-      onPointerDown={(e) => {
-        e.stopPropagation()
-        onFocus()
+      data-board-widget-id={w.id}
+      onPointerDownCapture={(e) => {
+        if (e.button === 0) onFocus()
       }}
+      onPointerDown={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
       style={
         {

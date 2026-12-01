@@ -4,6 +4,21 @@ import { getUser } from "@/lib/session"
 import { connectDb } from "@/lib/db"
 import { YtCache } from "@/lib/models"
 
+const searchResponse = z.object({
+  items: z
+    .array(
+      z.object({
+        id: z.object({ videoId: z.string() }),
+        snippet: z.object({
+          title: z.string(),
+          channelTitle: z.string(),
+          thumbnails: z.object({ medium: z.object({ url: z.string() }).optional() }).optional(),
+        }),
+      }),
+    )
+    .default([]),
+})
+
 const RESULT_LIMIT = 20
 const hits = new Map<string, number[]>()
 function limited(uid: string) {
@@ -35,7 +50,7 @@ export async function GET(req: NextRequest) {
     query,
     resultLimit: RESULT_LIMIT,
     expiresAt: { $gt: new Date() },
-  }).lean<any>()
+  }).lean()
   if (cached) return NextResponse.json({ results: cached.results })
 
   if (limited(user.id))
@@ -63,9 +78,11 @@ export async function GET(req: NextRequest) {
       },
       { status: r.status === 403 ? 429 : 502 },
     )
-  const j = await r.json()
-  const results = (j.items ?? []).map((i: any) => ({
-    id: i.id.videoId as string,
+  const payload = searchResponse.safeParse(await r.json().catch(() => null))
+  if (!payload.success)
+    return NextResponse.json({ error: "Invalid YouTube response" }, { status: 502 })
+  const results = payload.data.items.map((i) => ({
+    id: i.id.videoId,
     title: decode(i.snippet.title),
     channel: decode(i.snippet.channelTitle),
     thumb: i.snippet.thumbnails?.medium?.url ?? "",

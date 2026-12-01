@@ -2,6 +2,14 @@ import { expect, it, vi } from "vitest"
 import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
 
+import { acceptCorrectPassword, isLoginLocked, recordLoginFailure } from "../lib/login-attempts"
+
+vi.mock("../lib/login-attempts", () => ({
+  acceptCorrectPassword: vi.fn(async () => true),
+  isLoginLocked: vi.fn(async () => false),
+  recordLoginFailure: vi.fn(async () => false),
+}))
+
 vi.mock("../lib/db", () => ({ mongoClient: () => ({ db: () => ({}) }) }))
 
 async function setupAuth() {
@@ -148,6 +156,38 @@ it("expires the session and workspace cookies and rejects the old session after 
     expect(expired.some((value) => value.includes("session_token="))).toBe(true)
     expect(expired.some((value) => value.startsWith("ws=") && value.includes("Path=/"))).toBe(true)
     expect(await (await sessionRequest()).json()).toBeNull()
+  } finally {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  }
+})
+
+it("shows the lockout on the fifth password failure and rejects a correct password while locked", async () => {
+  const { post, server, send } = await setupAuth()
+  const credentials = { email: "lock@example.test", password: "test-password" }
+  try {
+    await post("sign-up/email", { name: "Test", ...credentials })
+    const link = JSON.parse(String(send.mock.calls[0][1].body)).text.split("\n\n")[1]
+    await server.handler(new Request(link))
+
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      vi.mocked(recordLoginFailure).mockResolvedValueOnce(attempt === 5)
+      const result = await post("sign-in/email", { ...credentials, password: "wrong-password" })
+      expect(result.status).toBe(attempt === 5 ? 429 : 401)
+      if (attempt === 5)
+        expect(await result.json()).toMatchObject({
+          code: "LOGIN_ATTEMPTS_EXCEEDED",
+          message: "Maximum attempts reached. Try again in 24 hours.",
+        })
+    }
+    vi.mocked(isLoginLocked).mockResolvedValueOnce(true)
+    const locked = await post("sign-in/email", credentials)
+    expect(locked.status).toBe(429)
+    expect(locked.headers.get("set-cookie")).toBeNull()
+
+    vi.mocked(acceptCorrectPassword).mockResolvedValueOnce(false)
+    expect((await post("sign-in/email", credentials)).status).toBe(429)
+    expect((await post("sign-in/email", credentials)).status).toBe(200)
   } finally {
     vi.unstubAllGlobals()
     vi.unstubAllEnvs()

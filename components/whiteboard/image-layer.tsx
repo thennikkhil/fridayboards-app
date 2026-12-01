@@ -11,20 +11,20 @@ export function ImageLayer({ item }: { item: Item }) {
   useEffect(() => {
     if (!fileId) return
     const path = `/api/files/${encodeURIComponent(fileId)}/url`
-    let cancelled = false
+    let canceled = false
     async function load() {
       try {
         const response = await fetch(path)
         if (!response.ok) throw new Error("Couldn't load the image")
         const { url } = (await response.json()) as { url: string }
-        if (!cancelled) setUrl(url)
+        if (!canceled) setUrl(url)
       } catch {
-        if (!cancelled) setError(true)
+        if (!canceled) setError(true)
       }
     }
     void load()
     return () => {
-      cancelled = true
+      canceled = true
     }
   }, [fileId])
 

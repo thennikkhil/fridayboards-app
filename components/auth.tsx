@@ -1,4 +1,5 @@
 "use client"
+import { TriangleAlert, Activity } from "lucide-react"
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { authClient } from "@/lib/auth-client"
@@ -26,7 +27,7 @@ function ErrorBanner({ message, onDismiss }: { message: string; onDismiss: () =>
         animation: "fadeIn .2s ease",
       }}
     >
-      <span style={{ fontSize: 16 }}>⚠</span>
+      <TriangleAlert size="16" aria-hidden="true" />
       {message}
     </div>
   )
@@ -64,7 +65,6 @@ export function Auth({ nextPath }: { nextPath: string }) {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [busy, setBusy] = useState(false)
-  const [googleBusy, setGoogleBusy] = useState(false)
   const [navigating, setNavigating] = useState(false)
   const [verificationEmail, setVerificationEmail] = useState("")
   const [duplicateEmail, setDuplicateEmail] = useState(false)
@@ -101,7 +101,9 @@ export function Auth({ nextPath }: { nextPath: string }) {
           return
         }
         const message = res.error.message ?? ""
-        if (signup && res.error.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL") {
+        if (res.error.code === "LOGIN_ATTEMPTS_EXCEEDED") {
+          setFieldErrors({ password: message })
+        } else if (signup && res.error.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL") {
           setDuplicateEmail(true)
           setFieldErrors({ email: "An account with this email already exists." })
         } else if (
@@ -128,21 +130,6 @@ export function Auth({ nextPath }: { nextPath: string }) {
       setBanner("Service unavailable. Please check your connection and try again.")
     } finally {
       setBusy(false)
-    }
-  }
-
-  const google = async () => {
-    if (busy || googleBusy || navigating) return
-    setGoogleBusy(true)
-    try {
-      const res = await authClient.signIn.social({ provider: "google", callbackURL: nextPath })
-      if (res?.error) {
-        setBanner("Google sign-in is unavailable. Please try again or use email.")
-        setGoogleBusy(false)
-      }
-    } catch {
-      setBanner("Google sign-in is unavailable. Please try again.")
-      setGoogleBusy(false)
     }
   }
 
@@ -182,7 +169,9 @@ export function Auth({ nextPath }: { nextPath: string }) {
             canvas.
           </p>
         </div>
-        <div className="auth-squiggle">∿</div>
+        <div className="auth-squiggle">
+          <Activity size="1em" aria-hidden="true" />
+        </div>
         <div className="student-card">
           <span className="av a2">A</span>
           <div>
@@ -211,25 +200,6 @@ export function Auth({ nextPath }: { nextPath: string }) {
             </p>
           )}
           {banner && <ErrorBanner message={banner} onDismiss={() => setBanner("")} />}
-
-          <button
-            className="google-btn"
-            onClick={google}
-            disabled={busy || googleBusy || navigating}
-          >
-            {googleBusy ? (
-              "Connecting to Google…"
-            ) : (
-              <>
-                <span>G</span> Continue with Google
-              </>
-            )}
-          </button>
-          <div className="or">
-            <span />
-            or use email
-            <span />
-          </div>
 
           {signup && (
             <label>
@@ -303,15 +273,15 @@ export function Auth({ nextPath }: { nextPath: string }) {
           <button
             className="ink-btn auth-submit"
             onClick={submit}
-            disabled={busy || googleBusy || navigating}
+            disabled={busy || navigating}
             style={{
-              opacity: busy || googleBusy || navigating ? 0.7 : 1,
-              cursor: busy || googleBusy || navigating ? "not-allowed" : "pointer",
+              opacity: busy || navigating ? 0.7 : 1,
+              cursor: busy || navigating ? "not-allowed" : "pointer",
             }}
           >
             {navigating
               ? "Opening your workspace…"
-              : busy || googleBusy
+              : busy
                 ? signup
                   ? "Creating account…"
                   : "Signing in…"
