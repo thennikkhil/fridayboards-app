@@ -5,7 +5,16 @@ import type React from "react";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
 
-import { AnnotationLayer, AnnotationMenu, annotationPlugin, useAnnotation, useAnnotationState } from "@embedpdf/react/annotation";
+import {
+  AnnotationLayer,
+  AnnotationMenu,
+  annotationKey,
+  annotationPlugin,
+  useAnnotation,
+  useAnnotationEvent,
+  useAnnotationState,
+  type Annotation,
+} from "@embedpdf/react/annotation";
 import { commandsPlugin, standardCommands, useCommandShortcuts, useCommandsEvent } from "@embedpdf/react/commands";
 import { historyPlugin } from "@embedpdf/react/history";
 import { interactionPlugin } from "@embedpdf/react/interaction";
@@ -28,7 +37,23 @@ import { PdfToolbar } from "./pdf-toolbar";
 import { pdfEngine } from "./pdf-engine";
 import { readFreshPdf } from "./upload-pdf";
 
-type Props = { fileId: string; fileName: string };
+type Props = { fileId: string; fileName: string; canvasScale: number };
+
+export const PDF_VIEWER_PLUGINS = [
+  stagePlugin(),
+  renderPlugin(),
+  interactionPlugin(),
+  selectionPlugin(),
+  annotationPlugin({
+    // Markup drags should select text even over an existing annotation.
+    tools: [
+      { id: "highlight", enables: ["text-select"], cursor: "text" },
+      { id: "underline", enables: ["text-select"], cursor: "text" },
+    ],
+  }),
+  historyPlugin(),
+  commandsPlugin({ commands: [...standardCommands] }),
+];
 
 async function fetchPdf(fileId: string, signal: AbortSignal) {
   try {
@@ -100,16 +125,19 @@ function CopyThenClear() {
 /** Floating menu that appears when one or more annotations are selected. */
 function AnnotationActions() {
   const annotation = useAnnotation();
-  const { selected } = useAnnotationState((s) => ({ selected: s.selected }));
+  const { selected, editing } = useAnnotationState((state) => ({ selected: state.selected, editing: state.editing }));
 
-  if (!selected.length) return null;
+  if (!selected.length || editing) return null;
 
+  const note = selected.length === 1 && selected[0].subtype === "text" ? selected[0] : null;
   return (
-    <div className="flex gap-1 rounded-lg border bg-popover p-1 text-popover-foreground shadow-md">
+    <div className="board-pdf-annotation-menu">
+      {note && <PdfNoteEditor key={annotationKey(note.ref)} note={note} />}
       <button
         type="button"
         title="Delete selected annotation (Delete)"
         aria-label="Delete selected annotation"
+        disabled={!selected.every(({ ref }) => annotation.canDelete(ref) && annotation.isEditable(ref))}
         className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-sm font-medium text-destructive hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onClick={() => void annotation.selection.delete().catch(() => toast.error("Couldn't delete the annotation."))}
       >
@@ -118,6 +146,52 @@ function AnnotationActions() {
       </button>
     </div>
   );
+}
+
+function PdfNoteEditor({ note }: { note: Annotation }) {
+  const { comments } = useAnnotation();
+  const [draft, setDraft] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const contents = note.contents ?? "";
+  const canEdit = comments.canSetText(note.ref);
+
+  return (
+    <form onSubmit={async (event) => {
+      event.preventDefault();
+      if (draft === null || saving || !canEdit) return;
+      setSaving(true);
+      try {
+        await comments.setText(note.ref, draft);
+        setDraft(null);
+      } catch {
+        toast.error("Couldn’t save this PDF note.");
+      } finally {
+        setSaving(false);
+      }
+    }}>
+      <label>
+        Sticky note
+        <textarea
+          autoFocus={canEdit}
+          value={draft ?? contents}
+          onChange={(event) => setDraft(event.currentTarget.value)}
+          readOnly={!canEdit || saving}
+          placeholder="Write a note…"
+          rows={3}
+        />
+      </label>
+      {canEdit && (
+        <button className="thumbnail-secondary" disabled={draft === null || draft === contents || saving} type="submit">
+          {saving ? "Saving…" : "Save note"}
+        </button>
+      )}
+    </form>
+  );
+}
+
+function AnnotationErrors() {
+  useAnnotationEvent((annotation) => annotation.onWriteFailed, () => toast.error("Couldn’t apply the PDF annotation.", { id: "pdf-annotation-write" }));
+  return null;
 }
 
 /** Wires standard keyboard shortcuts (Ctrl+C for copy, Delete to erase, Ctrl+Z for undo, etc.) */
@@ -135,7 +209,7 @@ function Loading() {
   );
 }
 
-export function PdfWidget({ fileId, fileName }: Props) {
+export function PdfWidget({ fileId, fileName, canvasScale }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [attempt, setAttempt] = useState(0);
   const initialDocuments = useMemo(() => [{
@@ -154,19 +228,6 @@ export function PdfWidget({ fileId, fileName }: Props) {
     );
   }
 
-  const plugins = useMemo(
-    () => [
-      stagePlugin(),
-      renderPlugin(),
-      interactionPlugin(),
-      selectionPlugin(),
-      annotationPlugin(),
-      historyPlugin(),
-      commandsPlugin({ commands: [...standardCommands] }),
-    ],
-    [],
-  );
-
   useEffect(() => {
     const el = rootRef.current;
     if (!el) return;
@@ -180,13 +241,19 @@ export function PdfWidget({ fileId, fileName }: Props) {
       ref={rootRef}
       tabIndex={-1}
       {...{ [CANVAS_IGNORE_ATTR]: "" }}
-      onPointerDown={() => rootRef.current?.focus({ preventScroll: true })}
-      className="flex h-full w-full flex-col overflow-hidden bg-muted/40 outline-none"
+      onPointerDown={(event) => {
+        if (event.target instanceof Element &&
+          event.target.closest("button, input, textarea, select, a[href], [contenteditable]:not([contenteditable=false])")) return;
+        event.currentTarget.focus({ preventScroll: true });
+      }}
+      className="board-pdf-view flex flex-col overflow-hidden bg-muted/40 outline-none"
+      // EmbedPDF uses viewport coordinates for input and untransformed dimensions for layout.
+      style={{ width: `${canvasScale * 100}%`, height: `${canvasScale * 100}%`, transform: `scale(${1 / canvasScale})` }}
     >
       <Viewer
         key={`${fileId}:${attempt}`}
         engine={pdfEngine}
-        plugins={plugins}
+        plugins={PDF_VIEWER_PLUGINS}
         initialDocuments={initialDocuments}
         fallback={loading}
         renderError={() => failure("Couldn’t start the PDF viewer.")}
@@ -200,6 +267,7 @@ export function PdfWidget({ fileId, fileName }: Props) {
           <SelectionClipboard target={rootRef} />
           <PdfShortcuts target={rootRef} />
           <CopyThenClear />
+          <AnnotationErrors />
           <Stage
             className="min-h-0 flex-1"
             overlay={

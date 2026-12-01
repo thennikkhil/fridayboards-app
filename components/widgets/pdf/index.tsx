@@ -13,7 +13,7 @@ type PdfData = {
   fileName: string | null;
 };
 
-function PdfWidgetEntry({ data, updateData }: WidgetProps) {
+function PdfWidgetEntry({ data, updateData, scale }: WidgetProps) {
   const { boardId } = useParams<{ boardId: string }>();
   const pdfData = data as PdfData;
 
@@ -32,6 +32,7 @@ function PdfWidgetEntry({ data, updateData }: WidgetProps) {
     <PdfWidget
       fileId={pdfData.fileId}
       fileName={pdfData.fileName ?? "document.pdf"}
+      canvasScale={scale}
     />
   );
 }

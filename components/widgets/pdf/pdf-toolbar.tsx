@@ -21,20 +21,21 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { useAnnotation } from "@embedpdf/react/annotation";
 import { useHistory, useHistoryState } from "@embedpdf/react/history";
 import { useInteraction, useInteractionState } from "@embedpdf/react/interaction";
 import { saveFile, useDocuments } from "@embedpdf/react/runtime";
 import { useStage, useStageState } from "@embedpdf/react/stage";
 
-const TOOLS: { id: string; label: string; Icon: LucideIcon }[] = [
+export const PDF_TOOLS: { id: string; label: string; Icon: LucideIcon }[] = [
   { id: "pointer", label: "Select text or marks", Icon: MousePointer2 },
   { id: "highlight", label: "Highlight text", Icon: Highlighter },
   { id: "underline", label: "Underline text", Icon: Underline },
   { id: "ink", label: "Pen", Icon: Pencil },
   { id: "square", label: "Rectangle", Icon: Square },
   { id: "circle", label: "Ellipse", Icon: Circle },
-  { id: "freeText", label: "Text box", Icon: Type },
-  { id: "text", label: "Sticky note", Icon: StickyNote },
+  { id: "free-text", label: "Text box", Icon: Type },
+  { id: "note", label: "Sticky note", Icon: StickyNote },
 ];
 
 const buttonClass =
@@ -45,6 +46,7 @@ const buttonClass =
   "aria-pressed:bg-primary aria-pressed:text-primary-foreground";
 
 export function PdfToolbar({ fileName }: { fileName: string }) {
+  const annotation = useAnnotation();
   const interaction = useInteraction();
   const { activeToolId } = useInteractionState();
   const stage = useStage();
@@ -54,6 +56,13 @@ export function PdfToolbar({ fileName }: { fileName: string }) {
   const documents = useDocuments();
   const history = useHistory();
   const { canUndo, canRedo } = useHistoryState((s) => ({ canUndo: s.canUndo, canRedo: s.canRedo }));
+
+  function pickTool(id: string) {
+    if (annotation.text.getEditing()) {
+      void annotation.text.end().catch(() => toast.error("Couldn’t save the PDF text box."));
+    }
+    interaction.activateTool(id);
+  }
 
   const download = async () => {
     try {
@@ -98,15 +107,16 @@ export function PdfToolbar({ fileName }: { fileName: string }) {
         aria-label="PDF annotation tools"
         className="flex shrink-0 items-center gap-0.5 overflow-x-auto px-2 py-1"
       >
-        {TOOLS.map(({ id, label, Icon }) => (
+        {PDF_TOOLS.map(({ id, label, Icon }) => (
           <button
             key={id}
             type="button"
             title={label}
             aria-label={label}
             aria-pressed={activeToolId === id}
+            disabled={!interaction.hasTool(id)}
             className={buttonClass}
-            onClick={() => interaction.activateTool(id)}
+            onClick={() => pickTool(id)}
           >
             <Icon className="size-4" />
           </button>

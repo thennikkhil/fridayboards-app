@@ -532,9 +532,33 @@ body:has(.profile-dialog[open]) { overflow:hidden; }
   gap: 4px;
   padding: 4px 8px;
   border-bottom: 1px solid var(--board-border);
+  overflow-x: auto;
 }
 .board-pdf-pages { display: flex; align-items: center; gap: 2px; }
 .board-pdf-page-number { white-space: nowrap; font-size: 12px; font-variant-numeric: tabular-nums; }
+.board-pdf-view { position: absolute; inset: 0 auto auto 0; transform-origin: top left; }
+.board-pdf-annotation-menu {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  padding: 5px;
+  border: 1px solid var(--board-border);
+  border-radius: 9px;
+  background: var(--board-surface);
+  box-shadow: 0 4px 12px #24231f26;
+}
+.board-pdf-annotation-menu form { display: grid; gap: 7px; width: 190px; padding: 5px; font-size: 12px; }
+.board-pdf-annotation-menu label { display: grid; gap: 4px; font-weight: 700; }
+.board-pdf-annotation-menu textarea {
+  padding: 6px;
+  border: 1px solid var(--board-border);
+  border-radius: 5px;
+  background: #fff;
+  font-weight: 400;
+  resize: none;
+}
+.board-pdf-annotation-menu form button { justify-self: end; }
+.board-pdf-annotation-menu button:disabled { opacity: .5; }
 
 .board-rename-dialog { width: min(400px, calc(100% - 32px)); border: 1px solid #ddd6ca; }
 .board-rename-dialog form { padding: 20px; }
@@ -799,6 +823,7 @@ body:has(.profile-dialog[open]) { overflow:hidden; }
 .board-widget-actions button:not(:disabled):hover { background: #ece6db; color: var(--ink); }
 .board-widget-actions .board-widget-delete:not(:disabled):hover { background: #f7e3de; color: #a1372c; }
 .board-widget-body { position: relative; flex: 1; min-height: 0; overflow: auto; }
+.board-widget-body:has(> .board-pdf-view) { overflow: hidden; }
 .board-widget-drag-shield { position: absolute; inset: 0; }
 .board-layer-resize-frame,
 .board-resize-handles,
