@@ -24,7 +24,6 @@ export async function createWorkspaceFor(userId: string, name: string) {
   return ws
 }
 
-/** Workspaces the user belongs to + the current one (cookie, else first). Creates a default one if none. */
 export async function getWorkspaces(user: { id: string; name: string }) {
   await connectDb()
   const ms = await Membership.find({ userId: user.id }).lean<MembershipDoc[]>()

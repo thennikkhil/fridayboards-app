@@ -11,10 +11,7 @@ import type { UploadedPdf } from "./upload-pdf"
 export const PDF_DEFAULT_SIZE = { w: 640, h: 820 }
 export const PDF_MIN_SIZE = { w: 360, h: 320 }
 
-/**
- * Adds a PDF widget layer to the shared board.
- * `at` is a WORLD position (top-left of the widget), not a screen position.
- */
+// Store board coordinates so the PDF stays put when someone pans.
 export function useInsertPdfWidget() {
   return useMutation(
     ({ storage }, pdf: UploadedPdf, at: { x: number; y: number }, userId: string) => {

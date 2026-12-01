@@ -1,7 +1,6 @@
 import type { Types } from "mongoose"
 import type { SpaceIcon } from "@/lib/space-icons"
 
-/** Stored shapes shared by Mongoose models and lean queries. */
 export type BoardDoc = {
   _id: Types.ObjectId
   workspaceId: string

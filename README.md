@@ -31,6 +31,30 @@ The **Video call** widget supports up to eight participants. Camera and micropho
 
 `app/` contains Next.js routes and server actions. The canvas tools live in `components/whiteboard/`, and the collaborative widgets live in `components/widgets/`. MongoDB document types and schemas live in `lib/models/`.
 
+### Follow a board session
+
+| File                                                     | What goes in and what comes out                                                                                    | Why it lives here                                                                                                  |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| [Authentication](lib/auth.ts)                            | An email and password can produce a session, a verification email, or a lockout response.                          | Every client goes through the same password checks and account-level attempt limit.                                |
+| [Board access](lib/db/access.ts)                         | A user ID and board ID resolve to permission or an access error.                                                   | Workspace members and direct board invitees can use the same board without gaining the same workspace permissions. |
+| [Server actions](app/actions.ts)                         | Form inputs and a server session drive changes to boards, spaces, favorites, and invites.                          | Each mutation checks who can make the change before writing to MongoDB.                                            |
+| [Canvas authorization](app/api/liveblocks-auth/route.ts) | A signed-in request names a room and receives a Liveblocks authorization response.                                 | Checking the board ID before granting room access keeps collaboration scoped to that board.                        |
+| [Whiteboard](components/whiteboard.tsx)                  | Board metadata, shared layers, and participant presence become a canvas. Editing sends mutations back to the room. | Everyone shares the content while each person keeps their own camera and active tool.                              |
+| [Dashboard](components/dashboard.tsx)                    | Workspace and board summaries become searchable cards and actions such as opening, renaming, and restoring boards. | Local search and menu state keep browsing responsive. Server actions check permissions again when saving.          |
+
+### Follow a widget interaction
+
+| Widget                                             | Input, output, and design choice                                                                                                                                     |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Counter](components/widgets/counter.tsx)          | A button press applies this person's step size to the shared count. Others see the count change while keeping their own step size.                                   |
+| [Timer](components/widgets/board-timer.tsx)        | Start, pause, or reset updates a shared timestamp and elapsed time. Each browser computes the display locally, so ticking does not write to the board.               |
+| [Notes](components/widgets/notes/notes-widget.tsx) | Typing and formatting commands edit a Tiptap document. The widget ID selects its Liveblocks field so two notes on the same board stay separate.                      |
+| [YouTube](components/widgets/youtube.tsx)          | A link or search result selects a video and updates shared playback data. Search input and results stay local until someone picks a video.                           |
+| [PDF](components/widgets/pdf/pdf-widget.tsx)       | A stored file ID opens a document in the viewer. The viewer loads the uploaded bytes or a signed URL and adjusts for board zoom so selection lines up with the page. |
+| [Video call](components/widgets/call/index.tsx)    | Joining sends the board and widget IDs for a LiveKit ticket. Everyone in the same widget joins the same room, and leaving disconnects that person.                   |
+
+Use kebab-case for source filenames, PascalCase for React components, and the `use` prefix for hooks. Use US spelling. Keep comments to a single line when a decision needs explaining. API errors use tagged logs and JSON responses. Show failed actions with a toast and keep field-specific feedback next to its input.
+
 Run `npm run format` to format changes. CI runs the following checks:
 
 ```sh

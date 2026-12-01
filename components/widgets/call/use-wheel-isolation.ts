@@ -2,7 +2,6 @@
 
 import { useEffect, type RefObject } from "react"
 
-/** Prevents widget scroll gestures from panning or zooming the board canvas. */
 export function useWheelIsolation(ref: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const element = ref.current

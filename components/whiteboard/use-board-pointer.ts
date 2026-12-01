@@ -173,7 +173,7 @@ export function useBoardPointer({
       style,
     )
   }
-  // keyboard shortcuts
+
   useEffect(() => {
     const keys: Record<string, IconName> = {
       v: "cursor",

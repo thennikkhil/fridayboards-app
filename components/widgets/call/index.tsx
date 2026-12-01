@@ -37,8 +37,7 @@ function CallWidgetEntry({ widgetId }: WidgetProps) {
   const [joining, setJoining] = useState(false)
   useWheelIsolation(rootRef)
 
-  // The widget ID is shared through Liveblocks, so everyone resolves the same
-  // room without needing to race or synchronize separate call state.
+  // Use the shared widget ID so everyone joins the same room.
   const roomId = widgetId
 
   const join = useCallback(

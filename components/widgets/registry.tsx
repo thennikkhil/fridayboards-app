@@ -65,7 +65,7 @@ export type WidgetDef = {
   initialData: () => WidgetData
   Component: ComponentType<WidgetProps>
 }
-// what the board hands to the shell: one widget's snapshot from Liveblocks storage
+
 export type WSnap = {
   id: string
   widgetType: string

@@ -44,7 +44,7 @@ export function useBoardCamera(
     })
   }
 
-  // wheel: pan, ctrl/cmd+wheel (and trackpad pinch) zoom — native listener so preventDefault works
+  // A non-passive listener lets the canvas handle pinch-to-zoom.
   useEffect(() => {
     const el = ref.current!
     const onWheel = (e: WheelEvent) => {

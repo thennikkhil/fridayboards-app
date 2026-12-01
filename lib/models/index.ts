@@ -46,7 +46,7 @@ boardSchema.index({ deletedAt: 1 })
 boardSchema.index({ inviteCode: 1 }, { unique: true, sparse: true })
 boardSchema.index({ collaboratorIds: 1, updatedAt: -1 })
 
-// Next.js reloads this module when the schema changes, but Mongoose keeps its compiled models.
+// Hot reload keeps old Mongoose models, so rebuild stale schemas.
 if (
   models.Board &&
   (!models.Board.schema.path("deletedAt") || !models.Board.schema.path("collaboratorIds"))

@@ -25,7 +25,6 @@ export async function getBoardWorkspace(
     .lean<Pick<WorkspaceDoc, "ownerId">>()
 }
 
-/** Throws unless `userId` has access to this active board. */
 export async function assertBoardMember(userId: string, boardId: string) {
   await connectDb()
   const board = await Board.findOne({ _id: boardId, deletedAt: null })

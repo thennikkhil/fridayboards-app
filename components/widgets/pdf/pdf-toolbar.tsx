@@ -160,7 +160,6 @@ export function PdfToolbar({ fileName }: { fileName: string }) {
 
         <span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden />
 
-        {/* Undo / Redo */}
         <button
           type="button"
           title="Undo (Ctrl+Z)"

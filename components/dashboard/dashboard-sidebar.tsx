@@ -28,7 +28,6 @@ export function DashboardSidebar({
   const [profileOpen, setProfileOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
 
-  // New workspace inline form
   const [newSpaceOpen, setNewSpaceOpen] = useState(false)
   const [newSpaceName, setNewSpaceName] = useState("")
   const [spaceBusy, setSpaceBusy] = useState(false)

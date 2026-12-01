@@ -6,11 +6,7 @@ import { getUser } from "@/lib/session"
 import { joinWorkspace } from "@/app/actions"
 import { InactiveInvite, InviteConfirmation } from "../invite-confirmation"
 
-/**
- * Invite links only show a confirmation screen. The membership is created by
- * a POST (server action), so merely opening or prefetching a link never joins
- * anyone to a workspace.
- */
+// Prefetching an invite must never add a member.
 export default async function JoinPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params
   if (!WORKSPACE_INVITE_CODE.test(code)) return <InactiveInvite />

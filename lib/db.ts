@@ -12,7 +12,6 @@ export function connectDb() {
   return (g._mongoose ??= mongoose.connect(uri))
 }
 
-// native client (lazy-connects), used by BetterAuth's MongoDB adapter
 export function mongoClient() {
   if (!uri) throw new Error("MONGODB_URI is not set")
   return (g._client ??= new MongoClient(uri))

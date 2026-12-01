@@ -46,7 +46,7 @@ export const auth = betterAuth({
     minPasswordLength: 8,
     requireEmailVerification: true,
     customSyntheticUser() {
-      // Better Auth calls this when it would otherwise return a successful-looking duplicate signup response.
+      // Tell returning users when their email already has an account.
       throw new APIError("UNPROCESSABLE_ENTITY", {
         code: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL",
         message: "An account with this email already exists.",

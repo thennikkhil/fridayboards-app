@@ -94,7 +94,7 @@ export async function getSpaceInvite() {
   let space = await getMemberWorkspace(user.id, current.id)
   if (!space) throw new Error("You no longer have access to this space")
   if (!WORKSPACE_INVITE_CODE.test(space.inviteCode)) {
-    // Older canvas links exposed the space code. Only fresh space codes may be accepted.
+    // Rotate legacy space codes because board links used to expose them.
     space =
       (await Workspace.findOneAndUpdate(
         { _id: current.id, inviteCode: space.inviteCode, deletedAt: null },
@@ -110,7 +110,7 @@ export async function getSpaceInvite() {
 
 export async function createBoard(input: { title?: string; template?: string }) {
   const user = await requireUser()
-  const { current } = await getWorkspaces(user) // workspace derived on the server
+  const { current } = await getWorkspaces(user)
   const b = await Board.create({
     workspaceId: current.id,
     ownerId: user.id,
@@ -204,7 +204,7 @@ export async function acceptBoardInvite(code: string) {
 export async function deleteBoard(id: string) {
   const board = await manageableBoard(id)
   const now = new Date()
-  // Write through the collection so a cached Mongoose schema cannot strip the deletion marker.
+  // An old Mongoose schema can drop the deletion marker.
   const result = await Board.collection.updateOne(
     { _id: board._id, deletedAt: null },
     { $set: { deletedAt: now, updatedAt: now } },
@@ -230,7 +230,6 @@ export async function toggleFavorite(id: string) {
   revalidatePath("/dashboard")
 }
 
-/** Called from the join confirmation page (a POST), never from a plain GET. */
 export async function joinWorkspace(code: string) {
   const user = await requireUser()
   if (typeof code !== "string" || !WORKSPACE_INVITE_CODE.test(code)) redirect("/dashboard")
@@ -247,7 +246,6 @@ export async function joinWorkspace(code: string) {
   redirect("/dashboard")
 }
 
-/** Owner-only: invalidates the old invite link by issuing a fresh code. */
 export async function rotateInviteCode(workspaceId: string) {
   const user = await requireUser()
   await connectDb()

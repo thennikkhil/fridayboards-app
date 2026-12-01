@@ -4,8 +4,8 @@ import { Minus, Plus } from "lucide-react"
 import type { WidgetProps } from "./registry"
 
 export function Counter({ data, updateData }: WidgetProps) {
-  const [step, setStep] = useState(1) // LOCAL state: only this browser sees it
-  const count = Number(data.count ?? 0) // SHARED state: lives in Liveblocks
+  const [step, setStep] = useState(1)
+  const count = Number(data.count ?? 0)
   return (
     <div className="board-counter">
       <input
