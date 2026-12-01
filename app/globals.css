@@ -484,6 +484,58 @@ body:has(.profile-dialog[open]) { overflow:hidden; }
 .thumbnail-dialog :is(button, input):focus-visible { outline: 2px solid #796299; outline-offset: 2px; }
 .thumbnail-error { margin-top: 10px; color: #a1372c; font-size: 13px; }
 
+.canvas-upload-dialog { border: 1px solid #ddd6ca; }
+.canvas-upload-content { padding: 20px; }
+.canvas-upload-content > header,
+.canvas-upload-content > footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.canvas-upload-content h2 { font: 600 24px/1.15 'Fraunces', serif; }
+.canvas-upload-content > footer { justify-content: flex-end; margin-top: 15px; }
+.canvas-upload-drop {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 18px 10px;
+  border: 1px dashed #bfb4cf;
+  border-radius: 10px;
+  background: #f7f3fa;
+  color: #615477;
+}
+.canvas-upload-drop p { color: #625d53; font-size: 12px; }
+.canvas-upload-drop[data-dragging="true"] { border-color: #796299; background: #eee7f7; }
+.canvas-upload-files {
+  display: grid;
+  gap: 5px;
+  max-height: 120px;
+  margin-top: 10px;
+  overflow-y: auto;
+}
+.canvas-upload-files li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #f0ebe2;
+  font-size: 12px;
+}
+.canvas-upload-files svg { flex: none; }
+.canvas-upload-files span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.canvas-upload-content button:disabled { opacity: .55; cursor: default; transform: none; }
+.canvas-upload-content button:focus-visible { outline: 2px solid #796299; outline-offset: 2px; }
+
+.board-pdf-controls { flex: none; border-bottom: 1px solid var(--board-border); background: var(--board-surface); }
+.board-pdf-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--board-border);
+}
+.board-pdf-pages { display: flex; align-items: center; gap: 2px; }
+.board-pdf-page-number { white-space: nowrap; font-size: 12px; font-variant-numeric: tabular-nums; }
+
 .board-rename-dialog { width: min(400px, calc(100% - 32px)); border: 1px solid #ddd6ca; }
 .board-rename-dialog form { padding: 20px; }
 .board-rename-dialog header { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }

@@ -1,8 +1,8 @@
 "use client"
 
-import { useState, type ReactNode } from "react"
+import { useState } from "react"
 import {
-  Cylinder, Ellipse, Eraser, Headphones, ImagePlus, MousePointer2, NotebookPen,
+  Cylinder, Ellipse, Eraser, FileText, Headphones, ImagePlus, MousePointer2, NotebookPen,
   PanelLeft, Pencil, PenLine, PenTool, Play, RectangleHorizontal, Shapes, StickyNote, Timer, Triangle, Type, Video,
 } from "lucide-react"
 import type { IconName } from "../ui-kit"
@@ -23,18 +23,18 @@ const shapes = [
   { id: "cylinder", label: "Cylinder", icon: Cylinder },
 ] as const
 
-export function BoardToolbar({ tool, drawing, shape, shapeColor, focusTapeOpen, pdfButton, onPick, onDrawing, onShape, onShapeColor, onImage, onWidget }: {
+export function BoardToolbar({ tool, drawing, shape, shapeColor, focusTapeOpen, onPick, onDrawing, onShape, onShapeColor, onImage, onPdf, onWidget }: {
   tool: IconName
   drawing: DrawingStyle
   shape: BoardShape
   shapeColor: ShapeColor | null
   focusTapeOpen: boolean
-  pdfButton: ReactNode
   onPick: (tool: IconName) => void
   onDrawing: (style: DrawingStyle) => void
   onShape: (shape: BoardShape) => void
   onShapeColor: (color: ShapeColor) => void
   onImage: () => void
+  onPdf: () => void
   onWidget: (type: string) => void
 }) {
   const [compact, setCompact] = useState<boolean | null>(null)
@@ -134,7 +134,9 @@ export function BoardToolbar({ tool, drawing, shape, shapeColor, focusTapeOpen, 
           <button type="button" className="board-tool" title="Upload image" aria-label="Upload image" onClick={onImage}>
             <ImagePlus size={17} aria-hidden="true" /> <span className="board-tool-label">Image</span>
           </button>
-          {pdfButton}
+          <button type="button" className="board-tool" title="Add PDF" aria-label="Add PDF" onClick={onPdf}>
+            <FileText size={17} aria-hidden="true" /> <span className="board-tool-label">PDF</span>
+          </button>
           {[
             { type: "notes", label: "Notes", icon: NotebookPen },
             { type: "youtube", label: "YouTube", icon: Play },

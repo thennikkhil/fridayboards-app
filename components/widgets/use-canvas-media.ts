@@ -6,7 +6,7 @@ import { BOARD_FILE_EXTENSIONS, isBoardImage, MAX_IMAGE_BYTES } from "@/lib/boar
 import { isFromWidgetBody } from "@/lib/utils/widget-events"
 import { uploadBoardFile } from "./upload-board-file"
 import { PDF_DEFAULT_SIZE, useInsertPdfWidget } from "./pdf/use-insert-pdf-widget"
-import { isPdf, usePdfUpload } from "./pdf/use-pdf-upload"
+import { isPdf, uploadPdf } from "./pdf/upload-pdf"
 
 type Point = { x: number; y: number }
 type ImageInsert = { fileId: string; fileName: string; w: number; h: number }
@@ -82,7 +82,6 @@ export function useCanvasMedia({ canvasRef, camera, boardId, userId, onImage }: 
   onImage: (image: ImageInsert, at: Point) => void
 }) {
   const [isOver, setIsOver] = useState(false)
-  const { upload: uploadPdf } = usePdfUpload(boardId)
   const insertPdf = useInsertPdfWidget()
 
   function toWorld(point: Point) {
@@ -90,31 +89,55 @@ export function useCanvasMedia({ canvasRef, camera, boardId, userId, onImage }: 
   }
 
   async function addImage(input: File | string, at: Point) {
-    const notice = toast.loading("Adding image…")
-    try {
-      const file = typeof input === "string" ? await fetchWebImage(input) : input
-      if (!isBoardImage(file.type)) throw new Error("Choose a JPG, PNG, WebP, or GIF image.")
-      if (!file.size || file.size > MAX_IMAGE_BYTES) throw new Error("Choose an image between 1 byte and 12 MB.")
+    const file = typeof input === "string" ? await fetchWebImage(input) : input
+    if (!isBoardImage(file.type)) throw new Error("Choose a JPG, PNG, WebP, or GIF image.")
+    if (!file.size || file.size > MAX_IMAGE_BYTES) throw new Error("Choose an image between 1 byte and 12 MB.")
 
-      const bitmap = await createImageBitmap(file).catch(() => { throw new Error("This image couldn’t be opened.") })
-      const scale = Math.min(1, 440 / bitmap.width, 340 / bitmap.height)
-      const w = bitmap.width * scale
-      const h = bitmap.height * scale
-      bitmap.close()
-      const uploaded = await uploadBoardFile(boardId, file, file.type)
-      if (!canvasRef.current) { toast.dismiss(notice); return }
-      onImage({ ...uploaded, w, h }, at)
-      toast.success("Image added", { id: notice })
+    const bitmap = await createImageBitmap(file).catch(() => { throw new Error("This image couldn’t be opened.") })
+    const scale = Math.min(1, 440 / bitmap.width, 340 / bitmap.height)
+    const w = bitmap.width * scale
+    const h = bitmap.height * scale
+    bitmap.close()
+    const uploaded = await uploadBoardFile(boardId, file, file.type)
+    if (canvasRef.current) onImage({ ...uploaded, w, h }, at)
+  }
+
+  async function addPdf(file: File, at: Point) {
+    const pdf = await uploadPdf(boardId, file)
+    if (canvasRef.current) insertPdf(pdf, at, userId)
+  }
+
+  async function notifyUpload(file: File | string, upload: () => Promise<void>) {
+    const name = typeof file === "string" ? "Image" : file.name
+    const notice = toast.loading(`Adding ${name}…`)
+    try {
+      await upload()
+      toast.success(`${name} added`, { id: notice })
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn’t add image.", { id: notice })
+      toast.error(error instanceof Error ? error.message : "Couldn’t add file.", { id: notice })
     }
   }
 
-  function addImages(files: FileList | (File | string)[]) {
+  function canvasCenter() {
     const canvas = canvasRef.current
-    if (!canvas) return
-    const at = toWorld({ x: canvas.clientWidth / 2, y: canvas.clientHeight / 2 })
-    Array.from(files).forEach((file, i) => void addImage(file, { x: at.x + i * 24, y: at.y + i * 24 }))
+    if (!canvas) throw new Error("The board is unavailable.")
+    return toWorld({ x: canvas.clientWidth / 2, y: canvas.clientHeight / 2 })
+  }
+
+  async function uploadAtCenter(kind: "image" | "pdf", file: File, index: number) {
+    const at = canvasCenter()
+    if (kind === "pdf") {
+      await addPdf(file, { x: at.x - PDF_DEFAULT_SIZE.w / 2, y: at.y - PDF_DEFAULT_SIZE.h / 2 })
+    } else {
+      await addImage(file, { x: at.x + index * 24, y: at.y + index * 24 })
+    }
+  }
+
+  function addImages(files: (File | string)[]) {
+    const at = canvasCenter()
+    files.forEach((file, i) => {
+      void notifyUpload(file, () => addImage(file, { x: at.x + i * 24, y: at.y + i * 24 }))
+    })
   }
 
   const pasteRef = useRef(addImages)
@@ -154,7 +177,7 @@ export function useCanvasMedia({ canvasRef, camera, boardId, userId, onImage }: 
     event.preventDefault()
     const rect = event.currentTarget.getBoundingClientRect()
     const at = toWorld({ x: event.clientX - rect.left, y: event.clientY - rect.top })
-    if (url) return addImage(url, at)
+    if (url) return notifyUpload(url, () => addImage(url, at))
 
     const supported = files.filter((file) => file.type.startsWith("image/") || isPdf(file))
     if (!supported.length) {
@@ -164,13 +187,12 @@ export function useCanvasMedia({ canvasRef, camera, boardId, userId, onImage }: 
     for (const [i, file] of supported.entries()) {
       const point = { x: at.x + i * 32, y: at.y + i * 32 }
       if (isPdf(file)) {
-        const pdf = await uploadPdf(file)
-        if (pdf && canvasRef.current) insertPdf(pdf, { x: point.x - PDF_DEFAULT_SIZE.w / 2, y: point.y - 24 }, userId)
+        await notifyUpload(file, () => addPdf(file, { x: point.x - PDF_DEFAULT_SIZE.w / 2, y: point.y - 24 }))
       } else {
-        await addImage(file, point)
+        await notifyUpload(file, () => addImage(file, point))
       }
     }
   }
 
-  return { isOver, addImages, onDragOver, onDragLeave, onDrop }
+  return { isOver, uploadAtCenter, onDragOver, onDragLeave, onDrop }
 }

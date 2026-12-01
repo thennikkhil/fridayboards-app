@@ -25,59 +25,31 @@ import { Stage, stagePlugin } from "@embedpdf/react/stage";
 import { CANVAS_IGNORE_ATTR } from "@/lib/utils/widget-events";
 
 import { PdfToolbar } from "./pdf-toolbar";
+import { pdfEngine } from "./pdf-engine";
+import { readFreshPdf } from "./upload-pdf";
 
 type Props = { fileId: string; fileName: string };
 
-function usePdfEngine() {
-  const [engine, setEngine] = useState<any>(null);
+async function fetchPdf(fileId: string, signal: AbortSignal) {
+  try {
+    const fresh = await readFreshPdf(fileId, signal);
+    if (fresh) return { kind: "bytes" as const, bytes: new Uint8Array(fresh) };
 
-  useEffect(() => {
-    let cancelled = false;
-    void import("@embedpdf/engine").then(({ localEngine }) => {
-      if (!cancelled) setEngine(localEngine());
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  return engine;
-}
-
-function usePdfBytes(fileId: string) {
-  const [state, setState] = useState<{ bytes?: Uint8Array; error?: string }>({});
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setState({});
-    void (async () => {
-      try {
-        const linkResponse = await fetch(`/api/files/${fileId}/url`, { signal: controller.signal });
-        if (linkResponse.status === 403) throw new Error("You don't have access to this file.");
-        if (linkResponse.status === 404) throw new Error("This PDF is no longer available.");
-        if (!linkResponse.ok) throw new Error("Couldn't get the file link.");
-        const { url } = (await linkResponse.json()) as { url: string };
-
-        const response = await fetch(url, { signal: controller.signal });
-        if (!response.ok) throw new Error(`File storage returned ${response.status}.`);
-        setState({ bytes: new Uint8Array(await response.arrayBuffer()) });
-      } catch (err) {
-        if (controller.signal.aborted) return;
-        console.error("PDF load failed", err);
-        setState({
-          error:
-            err instanceof TypeError
-              ? "Couldn't reach file storage. Check the bucket's CORS rule."
-              : err instanceof Error
-                ? err.message
-                : "This PDF couldn't be loaded.",
-        });
-      }
-    })();
-    return () => controller.abort();
-  }, [fileId]);
-
-  return state;
+    const link = await fetch(`/api/files/${encodeURIComponent(fileId)}/url`, { signal });
+    if (link.status === 401) throw new Error("Sign in to open this PDF.");
+    if (link.status === 403) throw new Error("You don’t have access to this PDF.");
+    if (link.status === 404) throw new Error("This PDF is no longer available.");
+    if (!link.ok) throw new Error("Couldn’t get the PDF link.");
+    const { url } = (await link.json()) as { url: string };
+    const response = await fetch(url, { signal });
+    if (!response.ok) throw new Error("Couldn’t download the PDF from storage.");
+    return { kind: "bytes" as const, bytes: new Uint8Array(await response.arrayBuffer()) };
+  } catch (error) {
+    if (!signal.aborted && error instanceof TypeError) {
+      throw new Error("Couldn’t reach file storage. Check your connection and try again.");
+    }
+    throw error;
+  }
 }
 
 function SelectionActions() {
@@ -156,8 +128,8 @@ function PdfShortcuts({ target }: { target: React.RefObject<HTMLElement | null> 
 
 function Loading() {
   return (
-    <div className="flex h-full flex-col gap-3 p-4" aria-busy="true">
-      <div className="h-8 w-2/3 animate-pulse rounded-md bg-muted" />
+    <div className="flex h-full flex-col gap-3 p-4" role="status">
+      <p className="text-sm text-muted-foreground">Opening PDF…</p>
       <div className="min-h-0 flex-1 animate-pulse rounded-md bg-muted" />
     </div>
   );
@@ -165,8 +137,22 @@ function Loading() {
 
 export function PdfWidget({ fileId, fileName }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const engine = usePdfEngine();
-  const { bytes, error } = usePdfBytes(fileId);
+  const [attempt, setAttempt] = useState(0);
+  const initialDocuments = useMemo(() => [{
+    name: fileName,
+    source: (signal: AbortSignal) => fetchPdf(fileId, signal),
+  }], [fileId, fileName]);
+  const loading = <Loading />;
+
+  function failure(message: string, retry = true) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground">
+        <p role="alert">{message}</p>
+        {retry && <button type="button" className="thumbnail-secondary"
+          onClick={() => setAttempt((value) => value + 1)}>Try again</button>}
+      </div>
+    );
+  }
 
   const plugins = useMemo(
     () => [
@@ -197,52 +183,47 @@ export function PdfWidget({ fileId, fileName }: Props) {
       onPointerDown={() => rootRef.current?.focus({ preventScroll: true })}
       className="flex h-full w-full flex-col overflow-hidden bg-muted/40 outline-none"
     >
-      {error ? (
-        <div className="flex h-full items-center justify-center p-6 text-center text-sm text-muted-foreground">
-          {error} Check your connection, then close and re-add the widget.
-        </div>
-      ) : !bytes || !engine ? (
-        <Loading />
-      ) : (
-        <Viewer
-          engine={engine}
-          plugins={plugins}
-          initialDocuments={[
-            {
-              source: async () => ({ kind: "bytes", id: fileId, bytes: bytes.slice() }),
-            },
-          ]}
+      <Viewer
+        key={`${fileId}:${attempt}`}
+        engine={pdfEngine}
+        plugins={plugins}
+        initialDocuments={initialDocuments}
+        fallback={loading}
+        renderError={() => failure("Couldn’t start the PDF viewer.")}
+      >
+        <DocumentGate
+          fallback={loading}
+          error={({ error }) => failure(error.message)}
+          locked={() => failure("This PDF is password-protected. Upload an unlocked copy to open it here.", false)}
         >
-          <DocumentGate fallback={<Loading />}>
-            <PdfToolbar fileName={fileName} />
-            <SelectionClipboard target={rootRef} />
-            <PdfShortcuts target={rootRef} />
-            <CopyThenClear />
-            <Stage
-              className="min-h-0 flex-1"
-              overlay={
-                <>
-                  <SelectionMenu placement="top" gap={8}>
-                    <SelectionActions />
-                  </SelectionMenu>
-                  <SelectionHandles />
-                  <AnnotationMenu placement="top" gap={8}>
-                    <AnnotationActions />
-                  </AnnotationMenu>
-                </>
-              }
-            >
-              {() => (
-                <>
-                  <RenderLayer />
-                  <SelectionLayer />
-                  <AnnotationLayer />
-                </>
-              )}
-            </Stage>
-          </DocumentGate>
-        </Viewer>
-      )}
+          <PdfToolbar fileName={fileName} />
+          <SelectionClipboard target={rootRef} />
+          <PdfShortcuts target={rootRef} />
+          <CopyThenClear />
+          <Stage
+            className="min-h-0 flex-1"
+            overlay={
+              <>
+                <SelectionMenu placement="top" gap={8}>
+                  <SelectionActions />
+                </SelectionMenu>
+                <SelectionHandles />
+                <AnnotationMenu placement="top" gap={8}>
+                  <AnnotationActions />
+                </AnnotationMenu>
+              </>
+            }
+          >
+            {() => (
+              <>
+                <RenderLayer />
+                <SelectionLayer />
+                <AnnotationLayer />
+              </>
+            )}
+          </Stage>
+        </DocumentGate>
+      </Viewer>
     </div>
   );
 }

@@ -6,7 +6,7 @@ import { nanoid } from "nanoid";
 
 import type { WidgetLayer } from "@/lib/liveblocks-types";
 
-import type { UploadedPdf } from "./use-pdf-upload";
+import type { UploadedPdf } from "./upload-pdf";
 
 export const PDF_DEFAULT_SIZE = { w: 640, h: 820 };
 export const PDF_MIN_SIZE = { w: 360, h: 320 };

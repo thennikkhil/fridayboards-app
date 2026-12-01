@@ -22,8 +22,7 @@ import { renameBoard } from '@/app/actions';
 import type { Layer, WidgetLayer } from '@/lib/liveblocks-types';
 import { isFromWidgetBody } from '@/lib/utils/widget-events';
 import { usePointerFrame } from '@/lib/utils/use-pointer-frame';
-import { AddPdfButton } from './widgets/pdf/add-pdf-button';
-import { IMAGE_TYPES } from '@/lib/board-file-types';
+import { CanvasUploadDialog, type UploadKind } from './widgets/canvas-upload-dialog';
 import { useCanvasMedia } from './widgets/use-canvas-media';
 import { WIDGETS, type WSnap, type WidgetData } from './widgets/registry';
 import { WidgetShell } from './widgets/widget-shell';
@@ -132,7 +131,7 @@ function Board({ board, user, inviteCode }: Props) {
   const [titleSaved, setTitleSaved] = useState(true);
   const ref = useRef<HTMLElement>(null);
   const textMeasureRef = useRef<HTMLDivElement>(null);
-  const imageInput = useRef<HTMLInputElement>(null);
+  const [uploadKind, setUploadKind] = useState<UploadKind | null>(null);
   const g = useRef<Gesture | null>(null);
   const activePointer = useRef<number | null>(null);
   const space = useRef(false);
@@ -753,15 +752,15 @@ function Board({ board, user, inviteCode }: Props) {
         onDrawing={setDrawing}
         onShape={setShape}
         onShapeColor={chooseShapeColor}
-        onImage={() => imageInput.current?.click()}
+        onImage={() => setUploadKind('image')}
         onWidget={addWidget}
-        pdfButton={<AddPdfButton
-          canvasRef={ref}
-          camera={{ x: cam.x, y: cam.y, scale: cam.s }}
-          boardId={board.id}
-          userId={user.id}
-        />}
+        onPdf={() => setUploadKind('pdf')}
       />
+      {uploadKind && <CanvasUploadDialog
+        kind={uploadKind}
+        onClose={() => setUploadKind(null)}
+        onUpload={(file, index) => media.uploadAtCenter(uploadKind, file, index)}
+      />}
       <main
         className="canvas"
         ref={ref}
@@ -787,17 +786,6 @@ function Board({ board, user, inviteCode }: Props) {
         onDrop={(event) => void media.onDrop(event)}
       >
         <div ref={textMeasureRef} className="board-text-type board-text-measure" aria-hidden="true" />
-        <input
-          ref={imageInput}
-          type="file"
-          hidden
-          multiple
-          accept={IMAGE_TYPES.join(',')}
-          onChange={(event) => {
-            if (event.currentTarget.files) media.addImages(event.currentTarget.files);
-            event.currentTarget.value = '';
-          }}
-        />
         {media.isOver && (
           <div
             style={{
