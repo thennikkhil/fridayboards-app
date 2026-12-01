@@ -41,7 +41,7 @@ export function renderLayer(l: Item, hide: string | null = null) {
       <path
         key={l.id}
         d={pathD(l.points ?? [], l.strokeWidth, l.drawingTool)}
-        transform={`translate(${l.x} ${l.y})`}
+        transform={`translate(${l.x} ${l.y}) scale(${l.pathWidth ? l.w / l.pathWidth : 1} ${l.pathHeight ? l.h / l.pathHeight : 1})`}
         fill={l.fill}
         opacity={l.drawingTool === 'pencil' ? 0.68 : 1}
       />

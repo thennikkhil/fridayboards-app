@@ -30,6 +30,8 @@ import { Icon, type IconName } from './ui-kit';
 import { BoardToolbar } from './whiteboard/board-toolbar';
 import { isBoardShape, type BoardShape, type ShapeColor } from '@/lib/board-shapes';
 import { DEFAULT_DRAWING_STYLE, type DrawingStyle } from '@/lib/board-drawing';
+import { resizeBounds, sameBounds, type ResizeBounds, type ResizeHandle } from '@/lib/board-resize';
+import { ResizeHandles } from './whiteboard/resize-handles';
 
 type Props = {
   board: { id: string; title: string };
@@ -40,9 +42,9 @@ import { INK, lineCount, pathD, renderLayer, type Item } from './whiteboard/rend
 
 const HINTS: Record<string, string> = {
   cursor:
-    'Click to select, drag to move. Drag the corner to resize. Delete removes. Scroll to pan, Ctrl+scroll to zoom.',
+    'Click to select, drag to move. Drag an edge or corner to resize. Scroll to pan, Ctrl+scroll to zoom.',
   pen: 'Choose Pen or Pencil, then set a color and width.',
-  text: 'Click to add a text box. Select it and drag the corner to resize.',
+  text: 'Click to add a text box. Select it and drag an edge or corner to resize.',
   shapes: 'Choose a shape and color, then drag on the canvas.',
   link: 'Click to drop a sticky note and type straight away. Double-click to edit it later.',
   eraser: 'Drag over anything to erase it.',
@@ -98,7 +100,7 @@ export function Whiteboard(props: Props) {
 type Gesture =
   | { t: 'pan'; sx: number; sy: number; cx: number; cy: number }
   | { t: 'move'; id: string; px: number; py: number; ox: number; oy: number }
-  | { t: 'resize'; id: string; ox: number; oy: number; grabX: number; grabY: number; imageRatio?: number; isText: boolean }
+  | { t: 'resize'; item: Item; start: { x: number; y: number }; handle: ResizeHandle; lastBounds: ResizeBounds }
   | { t: 'draw'; pts: number[]; style: DrawingStyle }
   | { t: 'shape'; x: number; y: number; shape: BoardShape; color: ShapeColor }
   | { t: 'place'; x: number; y: number }
@@ -497,10 +499,18 @@ function Board({ board, user, inviteCode }: Props) {
   }, []);
   const mySelRef = useRef<string[]>([]);
   mySelRef.current = mySel as string[];
+  const resizeItem = tool === 'cursor' && mySel.length === 1 && mySel[0] !== editing
+    ? items.find((item) => item.id === mySel[0])
+    : undefined;
+  const resizeFrame = resizeItem && {
+    width: Math.max(24, resizeItem.w * cam.s),
+    height: Math.max(24, resizeItem.h * cam.s),
+  };
 
   const down = (e: React.PointerEvent<HTMLElement>) => {
     if (activePointer.current !== null || (e.button !== 0 && e.button !== 1)) return;
     if (isFromWidgetBody(e.nativeEvent)) return;
+    setFocusedWidget(null);
     pointerFrame.cancel();
     activePointer.current = e.pointerId;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -510,22 +520,10 @@ function Board({ board, user, inviteCode }: Props) {
       return;
     }
     if (tool === 'cursor') {
-      const sel = (mySel as string[])[0];
-      const cur = sel ? itemsRef.current.find((l) => l.id === sel) : undefined;
-      if (
-        cur &&
-        cur.kind !== 'path' &&
-        Math.abs(p.x - (cur.x + cur.w)) < 12 / cam.s &&
-        Math.abs(p.y - (cur.y + cur.h)) < 12 / cam.s
-      ) {
+      const handle = e.target instanceof HTMLElement ? e.target.dataset.resizeHandle as ResizeHandle | undefined : undefined;
+      if (resizeItem && handle) {
         history.pause();
-        g.current = {
-          t: 'resize', id: cur.id, ox: cur.x, oy: cur.y,
-          grabX: p.x - cur.x - cur.w,
-          grabY: p.y - cur.y - cur.h,
-          isText: cur.kind === 'text',
-          imageRatio: cur.kind === 'image' ? cur.h / cur.w : undefined,
-        };
+        g.current = { t: 'resize', item: resizeItem, handle, start: p, lastBounds: resizeItem };
         return;
       }
       const h = hit(p);
@@ -563,19 +561,28 @@ function Board({ board, user, inviteCode }: Props) {
       setCam((c) => ({ ...c, x: s.cx + e.clientX - s.sx, y: s.cy + e.clientY - s.sy }));
     else if (s.t === 'move') patch(s.id, { x: s.ox + p.x - s.px, y: s.oy + p.y - s.py });
     else if (s.t === 'resize') {
-      const w = p.x - s.ox - s.grabX;
-      const h = p.y - s.oy - s.grabY;
-      if (s.imageRatio) {
-        const ratio = s.imageRatio;
-        const width = Math.max(8, (w + h * ratio) / (1 + ratio * ratio));
-        patch(s.id, { w: width, h: width * ratio });
-      } else if (s.isText) {
-        const item = itemsRef.current.find(({ id }) => id === s.id);
-        const width = Math.max(textMinWidth, w);
-        patch(s.id, { w: width, h: Math.max(h, measureTextHeight(width, item?.text)), textBox: true });
-      } else {
-        patch(s.id, { w: Math.max(30, w), h: Math.max(30, h) });
-      }
+      const { item, start, handle } = s;
+      const current = itemsRef.current.find(({ id }) => id === item.id);
+      if (!current) return;
+      if (p.x === start.x && p.y === start.y && sameBounds(item, s.lastBounds)) return;
+      const isText = item.kind === 'text';
+      const proportional = item.kind === 'image' || item.kind === 'path';
+      const minSize = isText ? { w: textMinWidth, h: textMinHeight } : proportional ? { w: 8, h: 8 } : { w: 30, h: 30 };
+      const bounds = resizeBounds(item, handle, p.x - start.x, p.y - start.y, {
+        minSize: { w: Math.min(minSize.w, item.w), h: Math.min(minSize.h, item.h) },
+        aspectRatio: proportional && item.w > 0 && item.h > 0 ? item.w / item.h : undefined,
+        minHeightForWidth: isText ? (width) => measureTextHeight(width, current.text) : undefined,
+      });
+      if (sameBounds(bounds, s.lastBounds)) return;
+      s.lastBounds = bounds;
+      patch(item.id, {
+        ...bounds,
+        ...(isText ? { textBox: true } : {}),
+        ...(item.kind === 'path' ? {
+          pathWidth: item.pathWidth ?? item.w,
+          pathHeight: item.pathHeight ?? item.h,
+        } : {}),
+      });
     } else if (s.t === 'draw') {
       s.pts.push(p.x, p.y);
       const c = [...s.pts];
@@ -671,31 +678,20 @@ function Board({ board, user, inviteCode }: Props) {
   const outline = (id: string, color: string, key: string, mine = false) => {
     const l = itemsRef.current.find((i) => i.id === id);
     if (!l) return null;
-    const hs = 10 / cam.s;
+    const pad = mine ? 0 : 4;
     return (
       <g key={key}>
         <rect
-          x={l.x - 4}
-          y={l.y - 4}
-          width={l.w + 8}
-          height={l.h + 8}
+          x={l.x - pad}
+          y={l.y - pad}
+          width={l.w + pad * 2}
+          height={l.h + pad * 2}
           fill="none"
           stroke={color}
           strokeWidth={2 / cam.s}
           strokeDasharray={mine && !l.textBox ? `${6 / cam.s}` : undefined}
           rx={6}
         />
-        {mine && l.kind !== 'path' && (
-          <rect
-            x={l.x + l.w - hs / 2}
-            y={l.y + l.h - hs / 2}
-            width={hs}
-            height={hs}
-            fill="#fff"
-            stroke={color}
-            strokeWidth={2 / cam.s}
-          />
-        )}
       </g>
     );
   };
@@ -840,6 +836,15 @@ function Board({ board, user, inviteCode }: Props) {
             {mySel.map((id) => outline(id, me.color, id, true))}
           </g>
         </svg>
+        {resizeItem && resizeFrame && (
+          <div className="board-layer-resize-frame" style={{
+            left: (resizeItem.x + resizeItem.w / 2) * cam.s + cam.x - resizeFrame.width / 2,
+            top: (resizeItem.y + resizeItem.h / 2) * cam.s + cam.y - resizeFrame.height / 2,
+            ...resizeFrame,
+          }}>
+            <ResizeHandles color={me.color} />
+          </div>
+        )}
         <div
           style={{
             position: 'absolute',
@@ -864,7 +869,10 @@ function Board({ board, user, inviteCode }: Props) {
                 color={me.color}
                 stackOrder={widgetStack.get(w.id) ?? 0}
                 focused={focusedWidget === w.id}
-                onFocus={() => setFocusedWidget(w.id)}
+                onFocus={() => {
+                  setFocusedWidget(w.id);
+                  if (mySelRef.current.length) update({ selection: [] });
+                }}
                 gesture={gesture}
                 patch={(p) => patchWidget(w.id, p)}
                 updateData={(p) => updateWidgetData(w.id, p)}

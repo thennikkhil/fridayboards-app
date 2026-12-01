@@ -22,5 +22,5 @@ describe("call rooms", () => {
 })
 
 describe("pdf limits", () => {
-  it("allows up to 16 MB", () => expect(MAX_PDF_BYTES).toBe(16 * 1024 * 1024))
+  it("allows up to 50 MB", () => expect(MAX_PDF_BYTES).toBe(50 * 1024 * 1024))
 })

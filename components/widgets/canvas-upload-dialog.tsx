@@ -5,7 +5,7 @@ import { createPortal } from "react-dom"
 import dynamic from "next/dynamic"
 import { FileText, ImagePlus, Upload, X } from "lucide-react"
 import { IMAGE_TYPES, isBoardImage, MAX_IMAGE_BYTES } from "@/lib/board-file-types"
-import { MAX_PDF_BYTES, PDF_CONTENT_TYPE } from "@/lib/pdf-constants"
+import { MAX_PDF_BYTES, MAX_PDF_MB, PDF_CONTENT_TYPE } from "@/lib/pdf-constants"
 import { isPdf as isPdfFile } from "./pdf/upload-pdf"
 
 // Keep the engine's native Node fallback out of the board's SSR bundle.
@@ -43,7 +43,7 @@ export function CanvasUploadDialog({ kind, onClose, onUpload }: {
     if (isPdf && next.length > 1) return setError("Choose one PDF at a time.")
     if (invalid) return setError(isPdf ? "Choose a PDF file." : "Choose JPG, PNG, WebP, or GIF images.")
     const tooLarge = next.find((file) => file.size > (isPdf ? MAX_PDF_BYTES : MAX_IMAGE_BYTES))
-    if (tooLarge) return setError(`${tooLarge.name} exceeds the ${isPdf ? 16 : 12} MB limit.`)
+    if (tooLarge) return setError(`${tooLarge.name} exceeds the ${isPdf ? MAX_PDF_MB : 12} MB limit.`)
     const empty = next.find((file) => file.size === 0)
     if (empty) return setError(`${empty.name} is empty.`)
     setFiles(next.map((file, index) => ({ file, index })))
@@ -92,7 +92,7 @@ export function CanvasUploadDialog({ kind, onClose, onUpload }: {
           <button className="thumbnail-close" type="button" aria-label="Close upload" disabled={uploading}
             onClick={() => dialog.current?.close()}><X size={17} aria-hidden="true" /></button>
         </header>
-        <p id={formats} className="thumbnail-formats">{isPdf ? "PDF · Up to 16 MB" : "JPG, PNG, WebP, or GIF · Up to 12 MB each"}</p>
+        <p id={formats} className="thumbnail-formats">{isPdf ? `PDF · Up to ${MAX_PDF_MB} MB` : "JPG, PNG, WebP, or GIF · Up to 12 MB each"}</p>
         <input ref={input} type="file" hidden accept={isPdf ? `${PDF_CONTENT_TYPE},.pdf` : IMAGE_TYPES.join(",")}
           multiple={!isPdf} onChange={(event) => {
             if (event.currentTarget.files) select(event.currentTarget.files)

@@ -1,4 +1,4 @@
-import { MAX_PDF_BYTES, PDF_CONTENT_TYPE } from "@/lib/pdf-constants"
+import { MAX_PDF_BYTES, MAX_PDF_MB, PDF_CONTENT_TYPE } from "@/lib/pdf-constants"
 import { uploadBoardFile } from "../upload-board-file"
 
 export type UploadedPdf = Awaited<ReturnType<typeof uploadBoardFile>>
@@ -12,7 +12,7 @@ export function isPdf(file: File) {
 
 export async function uploadPdf(boardId: string, file: File): Promise<UploadedPdf> {
   if (!isPdf(file)) throw new Error("Choose a PDF file.")
-  if (file.size === 0 || file.size > MAX_PDF_BYTES) throw new Error("Choose a PDF between 1 byte and 16 MB.")
+  if (file.size === 0 || file.size > MAX_PDF_BYTES) throw new Error(`Choose a PDF between 1 byte and ${MAX_PDF_MB} MB.`)
   const uploaded = await uploadBoardFile(boardId, file, PDF_CONTENT_TYPE)
   const local = { fileId: uploaded.fileId, file }
   latestUpload = local

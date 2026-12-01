@@ -14,6 +14,8 @@ export type Layer = {
   fileId?: string;
   fileName?: string;
   points?: number[]; // flat [x,y,x,y...] relative to (x,y), paths only
+  pathWidth?: number; // original point bounds before resizing
+  pathHeight?: number;
   drawingTool?: DrawingTool;
   strokeWidth?: number;
   createdAt: number;

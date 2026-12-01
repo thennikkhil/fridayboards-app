@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { MAX_IMAGE_BYTES } from "@/lib/board-file-types"
+import { MAX_IMAGE_BYTES, type BoardFileType } from "@/lib/board-file-types"
+import { MAX_PDF_BYTES, PDF_CONTENT_TYPE } from "@/lib/pdf-constants"
 
 const { checkAccess, createFile, findFile, deleteFile, deleteObject, readBytes, headObject, signUpload, signDownload } = vi.hoisted(() => ({
   checkAccess: vi.fn(), createFile: vi.fn(), findFile: vi.fn(), deleteFile: vi.fn(), deleteObject: vi.fn(),
@@ -28,14 +29,14 @@ const request = new Request("http://localhost/api/files")
 const saveFile = vi.fn()
 const pngHeader = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10)
 
-function initImage(sizeBytes = 100) {
+function initUpload(sizeBytes = 100, contentType: BoardFileType = "image/png") {
   return startUpload(new Request("http://localhost/api/files/upload-url", {
     method: "POST",
-    body: JSON.stringify({ boardId, fileName: "picture.png", sizeBytes, contentType: "image/png" }),
+    body: JSON.stringify({ boardId, fileName: contentType === PDF_CONTENT_TYPE ? "document.pdf" : "picture.png", sizeBytes, contentType }),
   }))
 }
 
-describe("board image uploads", () => {
+describe("board file uploads", () => {
   beforeEach(() => {
     vi.resetAllMocks()
     checkAccess.mockResolvedValue(undefined)
@@ -51,7 +52,7 @@ describe("board image uploads", () => {
   })
 
   it("initializes a signed image upload for a board member", async () => {
-    const response = await initImage()
+    const response = await initUpload()
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ fileId, uploadUrl: "https://storage.example/upload" })
     expect(checkAccess).toHaveBeenCalledWith("member", boardId)
@@ -61,9 +62,9 @@ describe("board image uploads", () => {
   })
 
   it("rejects oversized uploads and nonmembers", async () => {
-    expect((await initImage(MAX_IMAGE_BYTES + 1)).status).toBe(400)
+    expect((await initUpload(MAX_IMAGE_BYTES + 1)).status).toBe(400)
     checkAccess.mockRejectedValueOnce(new Error("Not a board member"))
-    expect((await initImage()).status).toBe(403)
+    expect((await initUpload()).status).toBe(403)
     expect(createFile).not.toHaveBeenCalled()
   })
 
@@ -72,6 +73,20 @@ describe("board image uploads", () => {
     expect(saveFile).toHaveBeenCalledOnce()
     expect((await getUrl(request, params)).status).toBe(200)
     expect(signDownload).toHaveBeenCalledWith("boards/board/file.png", "picture.png", 600, "image/png")
+  })
+
+  it("accepts a 50 MB PDF and rejects larger PDFs before and after upload", async () => {
+    expect((await initUpload(MAX_PDF_BYTES, PDF_CONTENT_TYPE)).status).toBe(200)
+    expect((await initUpload(MAX_PDF_BYTES + 1, PDF_CONTENT_TYPE)).status).toBe(400)
+    const pdf = { _id: fileId, boardId, uploaderId: "member", key: "document.pdf", contentType: PDF_CONTENT_TYPE, status: "pending", save: saveFile }
+    findFile.mockResolvedValueOnce({ ...pdf }).mockResolvedValueOnce({ ...pdf })
+    readBytes.mockResolvedValue(new TextEncoder().encode("%PDF-1.7"))
+    headObject.mockResolvedValueOnce({ size: MAX_PDF_BYTES }).mockResolvedValueOnce({ size: MAX_PDF_BYTES + 1 })
+
+    expect((await confirmUpload(request, params)).status).toBe(200)
+    expect((await confirmUpload(request, params)).status).toBe(400)
+    expect(saveFile).toHaveBeenCalledOnce()
+    expect(deleteObject).toHaveBeenCalledWith(pdf.key)
   })
 
   it("rejects mismatched file content and still confirms legacy PDFs", async () => {
