@@ -1,6 +1,7 @@
 "use client"
 
 import { useErrorToast } from "@/lib/utils/use-error-toast"
+import { Logo } from "./ui-kit"
 import Link from "next/link"
 import { useState, type FormEvent } from "react"
 import { authClient } from "@/lib/auth-client"
@@ -53,6 +54,7 @@ export function PasswordReset({ token, invalid }: { token?: string; invalid: boo
 
   return (
     <section className="auth-form">
+      <Logo />
       <h1>{resetting ? "Set a new password" : "Reset your password"}</h1>
       {submitted ? (
         <p role="status">

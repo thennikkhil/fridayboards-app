@@ -6,6 +6,8 @@ import { getUser } from "@/lib/session"
 import type { BoardDoc } from "@/lib/models/types"
 import { Whiteboard } from "@/components/whiteboard"
 
+export const metadata = { title: "Study board" }
+
 export const dynamic = "force-dynamic"
 
 export default async function BoardPage({ params }: { params: Promise<{ boardId: string }> }) {

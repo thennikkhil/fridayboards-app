@@ -47,7 +47,7 @@ export function DashboardSidebar({
       setNewSpaceOpen(false)
       setNewSpaceName("")
     } catch {
-      onError("Failed to create workspace")
+      onError("Couldn’t create the space. Try again.")
     } finally {
       setSpaceBusy(false)
     }
@@ -145,7 +145,7 @@ export function DashboardSidebar({
                   await switchWorkspace(w.id)
                   navigate("/dashboard")
                 } catch {
-                  onError("Couldn't switch workspaces. Please try again.")
+                  onError("Couldn't switch spaces. Please try again.")
                 }
               })
             }

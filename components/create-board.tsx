@@ -7,13 +7,13 @@ import { createBoard, getSpaceInvite } from "@/app/actions"
 import { Icon, Logo } from "./ui-kit"
 
 const templates = [
-  ["Blank canvas", "A fresh page for anything", "blank"],
-  ["Brainstorm", "Let it all out", "brain"],
-  ["Study session", "Notes, links & a focus timer", "study"],
-  ["Project planner", "From someday to done", "project"],
-  ["Moodboard", "Collect the feeling", "mood"],
-  ["Mind map", "Follow every connection", "mind"],
-  ["Retro playlist", "Music, memories & motion", "retro"],
+  ["Blank canvas", "Start with an empty board", "blank"],
+  ["Brainstorm", "List questions for your group", "brain"],
+  ["Study session", "Review a topic together", "study"],
+  ["Project planner", "Plan tasks for a group project", "project"],
+  ["Moodboard", "Collect visual references", "mood"],
+  ["Mind map", "Map how concepts connect", "mind"],
+  ["Retro playlist", "Collect music for study breaks", "retro"],
 ]
 
 function SpaceInvite() {
@@ -52,7 +52,7 @@ function SpaceInvite() {
 
   return (
     <div className="create-invite">
-      <h3>Workspace access</h3>
+      <h3>Space access</h3>
       <button
         type="button"
         className="select-like"
@@ -75,7 +75,7 @@ function SpaceInvite() {
             </p>
             <input
               ref={linkInput}
-              aria-label="Workspace invite link"
+              aria-label="Space invite link"
               value={invite.url}
               readOnly
               onFocus={(event) => event.currentTarget.select()}
@@ -133,13 +133,12 @@ export function CreateBoard({ initialTemplate }: { initialTemplate?: string }) {
       </header>
       <main>
         <div className="create-heading">
-          <span className="kicker">A NEW BEGINNING</span>
           <h1>
-            What are we
+            Create a
             <br />
-            <em>making today?</em>
+            <em>study board</em>
           </h1>
-          <p>Pick a starting point. You can change everything later.</p>
+          <p>Choose a template and give your board a name your group will recognize.</p>
         </div>
         <div className="create-layout">
           <section className="template-picker">
@@ -218,7 +217,6 @@ export function CreateBoard({ initialTemplate }: { initialTemplate?: string }) {
             </div>
           </section>
           <aside className="setup-card">
-            <span>ALMOST THERE</span>
             <h2>Name your board</h2>
             <label>
               BOARD NAME
@@ -226,7 +224,7 @@ export function CreateBoard({ initialTemplate }: { initialTemplate?: string }) {
                 autoFocus
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Untitled masterpiece"
+                placeholder="e.g. Biology exam review"
                 onKeyDown={(e) => e.key === "Enter" && create()}
                 disabled={busy}
               />
@@ -240,7 +238,7 @@ export function CreateBoard({ initialTemplate }: { initialTemplate?: string }) {
             >
               {busy ? (
                 <>
-                  Creating your canvas…
+                  Creating board…
                   <span
                     style={{
                       display: "inline-block",
@@ -256,7 +254,7 @@ export function CreateBoard({ initialTemplate }: { initialTemplate?: string }) {
                 </>
               ) : (
                 <>
-                  Open the canvas <Icon name="arrow" />
+                  Create board <Icon name="arrow" />
                 </>
               )}
             </button>

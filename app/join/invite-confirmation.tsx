@@ -19,7 +19,7 @@ export function InviteConfirmation({
         <p style={{ margin: 0, opacity: 0.7 }}>
           {scope === "board"
             ? "This invite lets you view and edit this board only."
-            : "This invite lets you view and edit every board in this workspace."}
+            : "This invite lets you view and edit every board in this space."}
         </p>
         <button
           type="submit"
@@ -32,10 +32,10 @@ export function InviteConfirmation({
             cursor: "pointer",
           }}
         >
-          Join {scope}
+          Join {scope === "board" ? "board" : "space"}
         </button>
         <Link href="/dashboard" style={{ fontSize: 14, opacity: 0.7 }}>
-          No thanks
+          Back to dashboard
         </Link>
       </form>
     </main>

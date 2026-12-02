@@ -51,24 +51,6 @@ button {
   border-radius: 50%;
   animation: spin 0.7s linear infinite;
 }
-.logo-mark {
-  width: 29px;
-  height: 29px;
-  display: inline-grid;
-  place-items: center;
-  border: 2px solid currentColor;
-  border-radius: 50% 45% 50% 40%;
-  transform: rotate(-8deg);
-}
-.logo-mark span {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--coral);
-  box-shadow:
-    8px -6px 0 var(--yellow),
-    7px 5px 0 var(--lav);
-}
 .text-cream {
   color: var(--cream);
 }
@@ -1670,10 +1652,6 @@ button {
   background: none;
   border-right: 1px solid #d8d3c8;
   padding-right: 14px;
-}
-.board-home .logo-mark {
-  width: 25px;
-  height: 25px;
 }
 .board-title {
   padding-left: 16px;

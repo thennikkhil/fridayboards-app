@@ -131,26 +131,16 @@ export function Auth({ nextPath }: { nextPath: string }) {
             <b />
           </div>
           <h2>
-            Good ideas
+            One board for
             <br />
-            need a place
-            <br />
-            <em>to hang out.</em>
+            <em>your group.</em>
           </h2>
           <p>
-            Plan projects, collect inspiration, and make sense of class notes—all on one infinite
-            canvas.
+            Keep the reading, your diagrams, and the questions you still have on the same board.
           </p>
         </div>
         <div className="auth-squiggle">
           <Activity size="1em" aria-hidden="true" />
-        </div>
-        <div className="student-card">
-          <span className="av a2">A</span>
-          <div>
-            <b>“Finally, a tool my brain likes.”</b>
-            <small>— Aria, design student</small>
-          </div>
         </div>
       </div>
       <div className="auth-form-wrap">
@@ -158,12 +148,11 @@ export function Auth({ nextPath }: { nextPath: string }) {
           <div className="mobile-logo">
             <Logo />
           </div>
-          <span className="kicker">{signup ? "WELCOME TO THE CLUB" : "GOOD TO SEE YOU"}</span>
-          <h1>{signup ? "Create your cozy corner." : "Welcome back."}</h1>
+          <h1>{signup ? "Create your account" : "Sign in"}</h1>
           <p>
             {signup
-              ? "Your next big idea is one tiny form away."
-              : "Your boards missed you. Let's make something good."}
+              ? "Use your email to create a board or join one a classmate shared."
+              : "Open your boards and the ones your classmates share with you."}
           </p>
 
           {verificationEmail && (
@@ -258,8 +247,8 @@ export function Auth({ nextPath }: { nextPath: string }) {
                   ? "Creating account…"
                   : "Signing in…"
                 : signup
-                  ? "Make my account"
-                  : "Enter my workspace"}
+                  ? "Create account"
+                  : "Sign in"}
             {!busy && !navigating && <Icon name="arrow" size={18} />}
             {(busy || navigating) && (
               <span
@@ -277,7 +266,7 @@ export function Auth({ nextPath }: { nextPath: string }) {
             )}
           </button>
           <p className="switch-auth">
-            {signup ? "Already have a spot?" : "New around here?"}{" "}
+            {signup ? "Already have an account?" : "New to fridayboards?"}{" "}
             <button
               onClick={() => {
                 setSignup(!signup)
@@ -286,7 +275,7 @@ export function Auth({ nextPath }: { nextPath: string }) {
                 setFieldErrors({})
               }}
             >
-              {signup ? "Log in" : "Create a free account"}
+              {signup ? "Sign in" : "Create an account"}
             </button>
           </p>
         </div>

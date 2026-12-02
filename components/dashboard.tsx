@@ -223,14 +223,13 @@ export function Dashboard({ data }: { data: DashData }) {
             <section className="welcome-row">
               <DashboardGreeting name={data.user.name} />
               <div className="daily-note">
-                <b>tiny reminder</b>
-                <p>You don’t need to have it all figured out.</p>
-                <span>— your board</span>
+                <b>Study tip</b>
+                <p>Start with one practice question. Ask a classmate to draw how they solved it.</p>
               </div>
             </section>
             <section className="quick-start">
               <div className="row-heading">
-                <h2>Start something</h2>
+                <h2>Start a board</h2>
                 <button onClick={() => go("create")}>
                   Browse all templates <Icon name="arrow" size={15} />
                 </button>
@@ -260,7 +259,7 @@ export function Dashboard({ data }: { data: DashData }) {
                     </b>
                   </div>
                   <b>Brainstorm</b>
-                  <small>Let it all out</small>
+                  <small>List your questions</small>
                 </button>
                 <button
                   className="template-card notes"
@@ -274,7 +273,7 @@ export function Dashboard({ data }: { data: DashData }) {
                     <i />
                   </div>
                   <b>Study notes</b>
-                  <small>Learn it your way</small>
+                  <small>Review a topic</small>
                 </button>
                 <button
                   className="template-card map"
@@ -287,7 +286,7 @@ export function Dashboard({ data }: { data: DashData }) {
                     <span>idea</span>
                   </div>
                   <b>Mind map</b>
-                  <small>Connect the dots</small>
+                  <small>Link related concepts</small>
                 </button>
               </div>
             </section>
@@ -322,7 +321,7 @@ export function Dashboard({ data }: { data: DashData }) {
             <p>
               {data.boards.length
                 ? "No boards match your search."
-                : "You don’t own any boards in this workspace yet."}
+                : "You don’t own any boards in this space yet."}
             </p>
           )}
           {sharedEmpty && (
@@ -340,10 +339,10 @@ export function Dashboard({ data }: { data: DashData }) {
                   <Icon name="share" size={18} />
                 </span>
               </div>
-              <h2 id="shared-empty-title">No boards to display</h2>
-              <p>You can start with a new board.</p>
+              <h2 id="shared-empty-title">No shared boards yet</h2>
+              <p>Accept a board invite from a classmate to find it here.</p>
               <button className="ink-btn" type="button" onClick={() => go("create")}>
-                Start creating <Icon name="arrow" size={16} />
+                Create a board <Icon name="arrow" size={16} />
               </button>
             </section>
           )}
@@ -354,7 +353,7 @@ export function Dashboard({ data }: { data: DashData }) {
             <p>
               {data.boards.length
                 ? "No favorites match your search."
-                : "You haven’t added any favorites yet."}
+                : "Mark a board as a favorite to find it here."}
             </p>
           )}
           <div className={`boards-grid${listView ? " list" : ""}`}>

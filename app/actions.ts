@@ -114,7 +114,7 @@ export async function createBoard(input: { title?: string; template?: string }) 
   const b = await Board.create({
     workspaceId: current.id,
     ownerId: user.id,
-    title: title.catch("Untitled masterpiece").parse(input.title ?? ""),
+    title: title.catch("Untitled board").parse(input.title ?? ""),
     template: input.template ?? "Blank canvas",
   })
   revalidatePath("/dashboard")

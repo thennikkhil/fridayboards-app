@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import { PasswordReset } from "@/components/password-reset"
 
 export const metadata: Metadata = {
-  title: "Reset your password | Fridayboards",
+  title: "Reset your password",
   referrer: "origin",
 }
 

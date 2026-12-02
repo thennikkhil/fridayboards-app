@@ -7,6 +7,8 @@ import type { BoardDoc } from "@/lib/models/types"
 import { getWorkspaces, requireUser } from "@/lib/session"
 import { Dashboard } from "@/components/dashboard"
 
+export const metadata = { title: "Your boards" }
+
 export const dynamic = "force-dynamic"
 const kinds = ["bio", "brand", "film", "thesis"]
 

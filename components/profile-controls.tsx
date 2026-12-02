@@ -1,5 +1,6 @@
 "use client"
 
+import { brandName } from "@/lib/brand"
 import { toast } from "sonner"
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
@@ -72,7 +73,7 @@ function ProfileControls({ name }: { name: string }) {
       <footer>
         <div>
           <h3>Current session</h3>
-          <p>Sign out of Fridayboards on this device.</p>
+          <p>Sign out of {brandName} on this device.</p>
         </div>
         <button className="profile-signout" disabled={!!busy} onClick={signOut}>
           <LogOut size={16} aria-hidden="true" /> {busy === "logout" ? "Signing out…" : "Sign out"}
@@ -123,7 +124,6 @@ export function ProfileDialog({
           </span>
           <div>
             <strong>{user.name}</strong>
-            <p>Free plan</p>
           </div>
         </header>
         <dl>
@@ -131,7 +131,7 @@ export function ProfileDialog({
           <dd>
             {user.email} <small>{user.emailVerified ? "Verified" : "Unverified"}</small>
           </dd>
-          <dt>Current workspace</dt>
+          <dt>Current space</dt>
           <dd>{workspace}</dd>
         </dl>
         <ProfileControls name={user.name} />

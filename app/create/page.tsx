@@ -1,5 +1,7 @@
 import { CreateBoard } from "@/components/create-board"
 
+export const metadata = { title: "Create a study board" }
+
 export default async function CreatePage({
   searchParams,
 }: {

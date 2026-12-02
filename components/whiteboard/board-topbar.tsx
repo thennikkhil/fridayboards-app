@@ -1,8 +1,9 @@
 import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, LoaderCircle } from "lucide-react"
+import { LoaderCircle } from "lucide-react"
 import { toast } from "sonner"
 import { renameBoard } from "@/app/actions"
+import { BrandMark } from "../ui-kit"
 import { BoardShare } from "../board-share"
 
 export function BoardTopbar({
@@ -50,7 +51,7 @@ export function BoardTopbar({
         {goingHome ? (
           <LoaderCircle className="board-home-spinner" size={14} aria-hidden="true" />
         ) : (
-          <ArrowLeft size={17} aria-hidden="true" />
+          <BrandMark size={22} />
         )}
         <span className="board-home-label">Dashboard</span>
       </button>

@@ -2,6 +2,8 @@ import { redirect } from "next/navigation"
 import { Auth } from "@/components/auth"
 import { getUser } from "@/lib/session"
 
+export const metadata = { title: "Account access" }
+
 function getSafeNextPath(candidate: string | string[] | undefined) {
   const fallback = "/dashboard"
   if (

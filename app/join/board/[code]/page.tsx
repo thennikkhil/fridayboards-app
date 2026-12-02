@@ -5,6 +5,8 @@ import { BOARD_INVITE_CODE } from "@/lib/invite-codes"
 import { getUser } from "@/lib/session"
 import { InactiveInvite, InviteConfirmation } from "../../invite-confirmation"
 
+export const metadata = { title: "Board invitation" }
+
 export default async function JoinBoardPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params
   if (!BOARD_INVITE_CODE.test(code)) return <InactiveInvite />

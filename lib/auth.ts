@@ -1,3 +1,4 @@
+import { brandName } from "@/lib/brand"
 import { betterAuth } from "better-auth"
 import { mongodbAdapter } from "better-auth/adapters/mongodb"
 import { APIError, createAuthMiddleware } from "better-auth/api"
@@ -40,6 +41,7 @@ function loginLocked() {
 }
 
 export const auth = betterAuth({
+  appName: brandName,
   database: mongodbAdapter(client.db()),
   emailAndPassword: {
     enabled: true,
@@ -57,7 +59,7 @@ export const auth = betterAuth({
     async sendResetPassword({ user, url }) {
       await sendAuthEmail(
         user.email,
-        "Reset your Fridayboards password",
+        `Reset your ${brandName} password`,
         `Reset your password using this link:\n\n${url}\n\nThe link expires in one hour. If you didn't request a reset, you can ignore this email.`,
       )
     },
@@ -69,8 +71,8 @@ export const auth = betterAuth({
     async sendVerificationEmail({ user, url }) {
       await sendAuthEmail(
         user.email,
-        "Confirm your Fridayboards email",
-        `Confirm your email to open Fridayboards:\n\n${url}\n\nIf you didn't request this, you can ignore this email.`,
+        `Confirm your ${brandName} email`,
+        `Confirm your email to open ${brandName}:\n\n${url}\n\nIf you didn't request this, you can ignore this email.`,
       )
     },
   },

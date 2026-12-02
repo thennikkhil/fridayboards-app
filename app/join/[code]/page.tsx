@@ -6,6 +6,8 @@ import { getUser } from "@/lib/session"
 import { joinWorkspace } from "@/app/actions"
 import { InactiveInvite, InviteConfirmation } from "../invite-confirmation"
 
+export const metadata = { title: "Space invitation" }
+
 // Prefetching an invite must never add a member.
 export default async function JoinPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params

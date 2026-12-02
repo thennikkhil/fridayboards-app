@@ -1,5 +1,5 @@
-export const CALL_REACTION_TOPIC = "museboard.call.reaction"
-export const CALL_LOOK_ATTRIBUTE = "museboard.camera-look"
+export const CALL_REACTION_TOPIC = "fridayboards.call.reaction"
+export const CALL_LOOK_ATTRIBUTE = "fridayboards.camera-look"
 
 export const CALL_LOOKS = [
   { id: "original", label: "Original" },

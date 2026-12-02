@@ -1,6 +1,6 @@
-# FridayBoards
+# fridayboards
 
-FridayBoards is a collaborative whiteboard for student study groups. Open a shared board to sketch a diagram, annotate a PDF, or write notes together. Each person can see the group's cursors and edits as they happen.
+fridayboards is a collaborative whiteboard for student study groups. Open a shared board to sketch a diagram, annotate a PDF, or write notes together. Each person can see the group's cursors and edits as they happen.
 
 ## Local setup
 

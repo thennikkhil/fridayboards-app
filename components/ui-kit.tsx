@@ -1,4 +1,6 @@
 "use client"
+import Image from "next/image"
+import { brandName } from "@/lib/brand"
 import {
   ArrowRight,
   PanelsTopLeft,
@@ -70,6 +72,10 @@ export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   return <Glyph size={size} strokeWidth={1.8} aria-hidden="true" />
 }
 
+export function BrandMark({ size = 29 }: { size?: number }) {
+  return <Image src="/icon.png" alt="" width={size} height={size} unoptimized />
+}
+
 export function Logo({ light = false }: { light?: boolean }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -84,17 +90,11 @@ export function Logo({ light = false }: { light?: boolean }) {
         router.push("/")
       }}
       disabled={openingHome}
-      aria-label="Go to home"
+      aria-label={`${brandName} home`}
       aria-busy={openingHome}
     >
-      {openingHome ? (
-        <span className="logo-spinner" aria-hidden="true" />
-      ) : (
-        <span className="logo-mark">
-          <span />
-        </span>
-      )}
-      <span>museboard</span>
+      {openingHome ? <span className="logo-spinner" aria-hidden="true" /> : <BrandMark />}
+      <span>{brandName}</span>
     </button>
   )
 }
