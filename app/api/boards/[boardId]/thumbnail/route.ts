@@ -1,8 +1,7 @@
 import { routeHandler } from "@/lib/route-handler"
 import { connectDb } from "@/lib/db"
-import { getBoardWorkspace } from "@/lib/db/access"
+import { getBoardWorkspace, type BoardScope } from "@/lib/db/access"
 import { Board } from "@/lib/models"
-import type { BoardDoc } from "@/lib/models/types"
 import { getUser } from "@/lib/session"
 
 export const GET = routeHandler(
@@ -17,8 +16,8 @@ export const GET = routeHandler(
 
     await connectDb()
     const board = await Board.findOne({ _id: boardId, deletedAt: null })
-      .select("workspaceId collaboratorIds +thumbnailData")
-      .lean<Pick<BoardDoc, "workspaceId" | "collaboratorIds"> & { thumbnailData?: string }>()
+      .select("workspaceId collaboratorIds leftByUserIds +thumbnailData")
+      .lean<BoardScope & { thumbnailData?: string }>()
     if (!board?.thumbnailData || !(await getBoardWorkspace(user.id, board))) {
       return Response.json({ error: "Board not found." }, { status: 404, headers })
     }

@@ -36,6 +36,7 @@ const boardSchema = new Schema<BoardDoc>(
     thumbnailVersion: String,
     inviteCode: { type: String, select: false },
     collaboratorIds: { type: [String], default: undefined },
+    leftByUserIds: { type: [String], default: undefined },
     deletedAt: Date,
   },
   opts,
@@ -49,7 +50,9 @@ boardSchema.index({ collaboratorIds: 1, updatedAt: -1 })
 // Hot reload keeps old Mongoose models, so rebuild stale schemas.
 if (
   models.Board &&
-  (!models.Board.schema.path("deletedAt") || !models.Board.schema.path("collaboratorIds"))
+  (!models.Board.schema.path("deletedAt") ||
+    !models.Board.schema.path("collaboratorIds") ||
+    !models.Board.schema.path("leftByUserIds"))
 ) {
   mongoose.deleteModel("Board")
 }

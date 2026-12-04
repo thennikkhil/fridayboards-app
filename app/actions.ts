@@ -194,11 +194,25 @@ export async function acceptBoardInvite(code: string) {
   if (!board) redirect("/dashboard")
   const result = await Board.updateOne(
     { _id: board._id, workspaceId: board.workspaceId, inviteCode: code, deletedAt: null },
-    { $addToSet: { collaboratorIds: user.id } },
+    { $addToSet: { collaboratorIds: user.id }, $pull: { leftByUserIds: user.id } },
     { timestamps: false },
   )
   if (!result.matchedCount) redirect("/dashboard")
   redirect(`/board/${board._id}`)
+}
+
+export async function leaveBoard(id: string) {
+  const { user, board, workspace } = await boardAccess(id)
+  if (board.ownerId === user.id || workspace.ownerId === user.id) {
+    throw new Error("Board and space owners cannot leave this board")
+  }
+  await Board.updateOne(
+    { _id: board._id, deletedAt: null },
+    { $addToSet: { leftByUserIds: user.id }, $pull: { collaboratorIds: user.id } },
+    { timestamps: false },
+  )
+  revalidatePath("/dashboard")
+  revalidatePath(`/board/${board._id}`)
 }
 
 export async function deleteBoard(id: string) {

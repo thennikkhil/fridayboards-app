@@ -34,7 +34,7 @@ export default async function DashboardPage({
   const [spaceBoards, sharedBoards, favs, recycleBin] = await Promise.all([
     trashView
       ? []
-      : Board.find({ workspaceId: current.id, deletedAt: null })
+      : Board.find({ workspaceId: current.id, deletedAt: null, leftByUserIds: { $ne: user.id } })
           .sort({ updatedAt: -1 })
           .lean<BoardDoc[]>(),
     view === "shared" || view === "favorites" ? listDirectShares(user.id, current.id) : [],
@@ -95,6 +95,7 @@ export default async function DashboardPage({
 async function listDirectShares(userId: string, currentSpaceId: string) {
   const boards = await Board.find({
     collaboratorIds: userId,
+    leftByUserIds: { $ne: userId },
     workspaceId: { $ne: currentSpaceId },
     deletedAt: null,
   }).lean<BoardDoc[]>()

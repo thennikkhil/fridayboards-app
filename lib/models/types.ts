@@ -8,6 +8,7 @@ export type BoardDoc = {
   title: string
   template: string
   collaboratorIds?: string[]
+  leftByUserIds?: string[]
   inviteCode?: string
   deletedAt?: Date
   thumbnailData?: string

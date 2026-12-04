@@ -21,11 +21,13 @@ export default async function BoardPage({ params }: { params: Promise<{ boardId:
   if (!board) notFound()
   const ws = await getBoardWorkspace(user.id, board)
   if (!ws) redirect("/dashboard")
+  const canShare = board.ownerId === user.id || ws.ownerId === user.id
   return (
     <Whiteboard
       board={{ id: boardId, title: board.title }}
       user={{ id: user.id, name: user.name }}
-      canShare={board.ownerId === user.id || ws.ownerId === user.id}
+      canShare={canShare}
+      canLeave={!canShare}
     />
   )
 }

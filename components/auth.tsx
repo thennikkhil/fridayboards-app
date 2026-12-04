@@ -206,18 +206,10 @@ export function Auth({ nextPath }: { nextPath: string }) {
               .
             </p>
           )}
-          <label>
-            Password{" "}
-            {!signup && (
-              <button
-                type="button"
-                className="forgot-password"
-                onClick={() => router.push("/reset-password")}
-              >
-                Forgot password?
-              </button>
-            )}
+          <div className="auth-password-field">
+            <label htmlFor="auth-password">Password</label>
             <input
+              id="auth-password"
               type="password"
               autoComplete={signup ? "new-password" : "current-password"}
               aria-invalid={Boolean(fieldErrors.password)}
@@ -229,7 +221,16 @@ export function Auth({ nextPath }: { nextPath: string }) {
               onKeyDown={(e) => e.key === "Enter" && submit()}
             />
             <FieldError id="auth-password-error" message={fieldErrors.password} />
-          </label>
+            {!signup && (
+              <button
+                type="button"
+                className="forgot-password"
+                onClick={() => router.push("/reset-password")}
+              >
+                Forgot password?
+              </button>
+            )}
+          </div>
 
           <button
             className="ink-btn auth-submit"

@@ -1,9 +1,9 @@
 "use client"
 import { toast } from "sonner"
 import { X, ArrowRight, ChartNoAxesColumnIncreasing } from "lucide-react"
-import { useRef, useState, useTransition } from "react"
+import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
-import { createBoard, getSpaceInvite } from "@/app/actions"
+import { createBoard } from "@/app/actions"
 import { Icon, Logo } from "./ui-kit"
 
 const templates = [
@@ -15,81 +15,6 @@ const templates = [
   ["Mind map", "Map how concepts connect", "mind"],
   ["Retro playlist", "Collect music for study breaks", "retro"],
 ]
-
-function SpaceInvite() {
-  const [invite, setInvite] = useState<{ name: string; url: string } | null>(null)
-  const [pending, startInvite] = useTransition()
-  const [message, setMessage] = useState("")
-  const linkInput = useRef<HTMLInputElement>(null)
-
-  function toggleInvite() {
-    setMessage("")
-    if (invite) {
-      setInvite(null)
-      return
-    }
-    startInvite(async () => {
-      try {
-        const { name, path } = await getSpaceInvite()
-        setInvite({ name, url: new URL(path, window.location.origin).href })
-      } catch {
-        toast.error("Couldn’t load the invite link. Try again.")
-      }
-    })
-  }
-
-  async function copyInvite() {
-    if (!invite) return
-    try {
-      await navigator.clipboard.writeText(invite.url)
-      setMessage("Invite link copied.")
-    } catch {
-      linkInput.current?.focus()
-      linkInput.current?.select()
-      toast.error("Copy the selected link to share it.")
-    }
-  }
-
-  return (
-    <div className="create-invite">
-      <h3>Space access</h3>
-      <button
-        type="button"
-        className="select-like"
-        aria-expanded={!!invite}
-        aria-controls="create-invite-link"
-        onClick={toggleInvite}
-        disabled={pending}
-      >
-        <span>
-          <Icon name="link" size={18} />{" "}
-          {pending ? "Loading invite…" : "Invite people to this space"}
-        </span>
-      </button>
-      <div id="create-invite-link" hidden={!invite}>
-        {invite && (
-          <>
-            <p>
-              Anyone who joins with this link can view and edit boards in{" "}
-              <strong>{invite.name}</strong>.
-            </p>
-            <input
-              ref={linkInput}
-              aria-label="Space invite link"
-              value={invite.url}
-              readOnly
-              onFocus={(event) => event.currentTarget.select()}
-            />
-            <button type="button" className="create-invite-copy" onClick={copyInvite}>
-              Copy invite link
-            </button>
-          </>
-        )}
-      </div>
-      {message && <p role="status">{message}</p>}
-    </div>
-  )
-}
 
 export function CreateBoard({ initialTemplate }: { initialTemplate?: string }) {
   const router = useRouter()
@@ -229,7 +154,6 @@ export function CreateBoard({ initialTemplate }: { initialTemplate?: string }) {
                 disabled={busy}
               />
             </label>
-            <SpaceInvite />
             <button
               className="coral-btn"
               disabled={busy}

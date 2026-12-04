@@ -4,16 +4,19 @@ import { LoaderCircle } from "lucide-react"
 import { toast } from "sonner"
 import { renameBoard } from "@/app/actions"
 import { BrandMark } from "../ui-kit"
+import { BoardLeave } from "../board-leave"
 import { BoardShare } from "../board-share"
 
 export function BoardTopbar({
   board,
   people,
   canShare,
+  canLeave,
 }: {
   board: { id: string; title: string }
   people: string[]
   canShare: boolean
+  canLeave: boolean
 }) {
   const router = useRouter()
   const [, startT] = useTransition()
@@ -78,6 +81,7 @@ export function BoardTopbar({
         </div>
         <span>{people.length} here</span>
         {canShare && <BoardShare key={board.id} boardId={board.id} />}
+        {canLeave && <BoardLeave key={board.id} boardId={board.id} />}
       </div>
     </header>
   )

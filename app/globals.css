@@ -159,6 +159,9 @@ button {
   color: var(--coral);
   font-weight: 500;
 }
+.hero h1 em {
+  color: #b74130;
+}
 .hero-copy > p {
   max-width: 520px;
   color: #615e56;
@@ -338,7 +341,7 @@ button {
   font-size: 10px;
 }
 .mini-card small {
-  color: #777;
+  color: #6a665e;
   margin-top: 2px;
 }
 .scribble {
@@ -749,13 +752,19 @@ button {
   font: 700 10px "Space Mono";
   margin: 15px 0;
 }
-.auth-form label a,
-.forgot-password {
-  float: right;
-  color: #777;
-  font: 500 10px "DM Sans";
+.auth-password-field {
+  position: relative;
+  margin: 15px 0;
+}
+.auth-password-field label {
+  margin: 0;
 }
 .forgot-password {
+  position: absolute;
+  top: 0;
+  right: 0;
+  color: #777;
+  font: 500 10px "DM Sans";
   border: 0;
   background: none;
   padding: 0;
@@ -776,9 +785,9 @@ button {
     400 14px/1.25 "DM Sans",
     sans-serif;
 }
-.auth-form input:focus {
-  border-color: var(--ink);
-  box-shadow: 0 0 0 2px #24231f15;
+.auth-form input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 .auth-form input[aria-invalid="true"] {
   border-color: #dc2626;
@@ -1596,8 +1605,7 @@ button {
   display: block;
   margin-top: 17px;
 }
-.setup-card input,
-.select-like {
+.setup-card input {
   width: 100%;
   box-sizing: border-box;
   border: 1px solid #d5d0c6;
@@ -1606,17 +1614,6 @@ button {
   padding: 13px;
   margin-top: 8px;
   outline: none;
-}
-.select-like {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.select-like span {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
 }
 .setup-card .coral-btn {
   width: 100%;
@@ -2289,6 +2286,21 @@ button {
   font-size: 14px;
   font-weight: 600;
 }
+.page-message {
+  min-height: 100vh;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 16px;
+  padding: 24px;
+  background: var(--cream);
+  text-align: center;
+}
+.page-message h1 {
+  font:
+    600 clamp(32px, 6vw, 48px) "Fraunces",
+    serif;
+}
 .page-loading .route-spinner {
   width: 22px;
   height: 22px;
@@ -2827,40 +2839,6 @@ body:has(.profile-dialog[open]) {
   .space-settings-trigger > span {
     display: none;
   }
-}
-
-.create-invite {
-  margin-top: 17px;
-}
-.create-invite h3 {
-  font: 700 8px "Space Mono";
-  text-transform: uppercase;
-}
-.create-invite .select-like {
-  width: 100%;
-  text-align: left;
-}
-.create-invite .select-like:hover {
-  background: #efebe2;
-}
-.create-invite .select-like:disabled {
-  cursor: wait;
-}
-.create-invite p {
-  margin: 10px 0 0;
-  color: #60594f;
-  font-size: 12px;
-}
-.create-invite-copy {
-  margin-top: 8px;
-  padding: 6px 10px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 700;
-}
-.create-invite-copy:hover {
-  background: #efebe2;
 }
 
 .recycle-bin > p {

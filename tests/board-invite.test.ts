@@ -49,7 +49,7 @@ vi.mock("@/lib/models", () => {
   }
 })
 
-import { acceptBoardInvite, getBoardInvite, joinWorkspace } from "@/app/actions"
+import { acceptBoardInvite, getBoardInvite, joinWorkspace, leaveBoard } from "@/app/actions"
 import { POST as authorizeCanvas } from "@/app/api/liveblocks-auth/route"
 
 const code = "abcdefghijklmnopqrstu"
@@ -74,11 +74,74 @@ describe("board invitations", () => {
     expect(mocks.findBoard).toHaveBeenCalledExactlyOnceWith({ inviteCode: code, deletedAt: null })
     expect(mocks.updateBoard).toHaveBeenCalledExactlyOnceWith(
       { _id: board._id, workspaceId: board.workspaceId, inviteCode: code, deletedAt: null },
-      { $addToSet: { collaboratorIds: "guest" } },
+      { $addToSet: { collaboratorIds: "guest" }, $pull: { leftByUserIds: "guest" } },
       { timestamps: false },
     )
     expect(mocks.writeMembership).not.toHaveBeenCalled()
     expect(mocks.setCookie).not.toHaveBeenCalled()
+  })
+
+  it("removes only the signed-in guest from the specific board they leave", async () => {
+    mocks.findBoard.mockResolvedValue({ ...board, collaboratorIds: ["guest", "other-guest"] })
+    mocks.findWorkspace.mockResolvedValue({ ownerId: "owner" })
+
+    await leaveBoard(board._id)
+
+    expect(mocks.updateBoard).toHaveBeenCalledExactlyOnceWith(
+      { _id: board._id, deletedAt: null },
+      { $addToSet: { leftByUserIds: "guest" }, $pull: { collaboratorIds: "guest" } },
+      { timestamps: false },
+    )
+    expect(mocks.writeMembership).not.toHaveBeenCalled()
+  })
+
+  it("lets a space member leave and rejoin one board without changing their membership", async () => {
+    mocks.getMemberWorkspace.mockResolvedValue({ ownerId: "owner" })
+    mocks.getSession.mockResolvedValue({ user: { id: "guest" } })
+    const sibling = "000000000000000000000003"
+    let left = false
+    mocks.findBoard.mockImplementation(async ({ _id }) =>
+      _id === board._id && left ? { ...board, leftByUserIds: ["guest"] } : board,
+    )
+    mocks.updateBoard.mockImplementation(async (_filter, update) => {
+      left = update.$addToSet.leftByUserIds === "guest"
+      return { matchedCount: 1 }
+    })
+    mocks.prepareSession.mockReturnValue({
+      allow: vi.fn(),
+      FULL_ACCESS: ["room:write"],
+      authorize: async () => ({ status: 200, body: "signed" }),
+    })
+    const request = (room: string) =>
+      authorizeCanvas(
+        new Request("http://localhost/api/liveblocks-auth", {
+          method: "POST",
+          body: JSON.stringify({ room }),
+        }) as NextRequest,
+      )
+
+    await leaveBoard(board._id)
+    expect((await request(board._id)).status).toBe(403)
+    expect((await request(sibling)).status).toBe(200)
+
+    await expect(acceptBoardInvite(code)).rejects.toThrow(`/board/${board._id}`)
+    expect((await request(board._id)).status).toBe(200)
+    expect(mocks.updateBoard).toHaveBeenLastCalledWith(
+      { _id: board._id, workspaceId: board.workspaceId, inviteCode: code, deletedAt: null },
+      { $addToSet: { collaboratorIds: "guest" }, $pull: { leftByUserIds: "guest" } },
+      { timestamps: false },
+    )
+    expect(mocks.writeMembership).not.toHaveBeenCalled()
+  })
+
+  it("does not let an owner or an unrelated user leave the board", async () => {
+    mocks.findBoard.mockResolvedValue({ ...board, collaboratorIds: ["owner"] })
+    mocks.findWorkspace.mockResolvedValue({ ownerId: "owner" })
+    await expect(leaveBoard(board._id)).rejects.toThrow("Not allowed")
+
+    mocks.requireUser.mockResolvedValue({ id: "owner" })
+    await expect(leaveBoard(board._id)).rejects.toThrow("Board and space owners cannot leave")
+    expect(mocks.updateBoard).not.toHaveBeenCalled()
   })
 
   it("declines an inactive workspace or a board that changes before acceptance", async () => {

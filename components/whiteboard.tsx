@@ -37,6 +37,7 @@ type Props = {
   board: { id: string; title: string }
   user: { id: string; name: string }
   canShare: boolean
+  canLeave: boolean
 }
 import { CanvasLayer, pathD, renderLayer, type Item } from "./whiteboard/render-layer"
 
@@ -109,7 +110,7 @@ export function Whiteboard(props: Props) {
 const legacyImageHeaderHeight = 36
 type RemovalMark = Pick<Item, "id" | "x" | "y" | "w" | "h">
 
-function Board({ board, user, canShare }: Props) {
+function Board({ board, user, canShare, canLeave }: Props) {
   const [removalMarks, setRemovalMarks] = useState<RemovalMark[]>([])
   const ref = useRef<HTMLElement>(null)
   const [uploadKind, setUploadKind] = useState<UploadKind | null>(null)
@@ -418,7 +419,7 @@ function Board({ board, user, canShare }: Props) {
       data-drawing-tool={drawing.tool}
       data-eraser-mode={eraserMode}
     >
-      <BoardTopbar board={board} people={people} canShare={canShare} />
+      <BoardTopbar board={board} people={people} canShare={canShare} canLeave={canLeave} />
       <BoardToolbar
         {...toolbar}
         onImage={() => setUploadKind("image")}

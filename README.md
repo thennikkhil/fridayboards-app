@@ -5,11 +5,15 @@ fridayboards is a collaborative whiteboard for student study groups. Open a shar
 ## Local setup
 
 1. Install Node.js 22 and npm. From the repository root, run `npm ci`.
-2. Copy the environment template with `cp .env.example .env.local`.
-3. Set `MONGODB_URI` to a MongoDB connection string with a database name, such as `mongodb://127.0.0.1:27017/fridayboards`. Set `BETTER_AUTH_URL` to `http://localhost:3000` and generate a private `BETTER_AUTH_SECRET` with `openssl rand -hex 32`.
+2. If you don’t have a local environment file, copy the template with `cp .env.example .env.local` on macOS or Linux, or `Copy-Item .env.example .env.local` in Windows PowerShell.
+3. Set `MONGODB_URI` to a MongoDB connection string with a database name, such as `mongodb://127.0.0.1:27017/fridayboards`. Set `BETTER_AUTH_URL` to `http://localhost:3000` and generate a private `BETTER_AUTH_SECRET` with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`.
 4. Set `RESEND_API_KEY` and `EMAIL_FROM` to send signup confirmation and password reset emails. Use a sender address on a domain verified in Resend.
 5. Set `LIVEBLOCKS_SECRET_KEY` to your Liveblocks project's secret key. The shared canvas and notes use Liveblocks rooms.
 6. Run `npm run dev` and open [localhost:3000](http://localhost:3000). Create an account, confirm your email, then create a board from the dashboard. Use **Share** to invite another account and try editing the same board together.
+
+### Rehearse the local fallback
+
+Run `npm run build` and `npm run start` on port 3000 with your local environment settings. Use a working MongoDB instance and a Liveblocks key for your development project. Sign in with a verified demo account and reopen its prepared board. If the demo uses an uploaded PDF or a call, test those features with the settings below. This local fallback still needs internet for hosted services. Keep a screen recording for a fully offline demo.
 
 ### Optional widgets and services
 
