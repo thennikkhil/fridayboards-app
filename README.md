@@ -42,13 +42,17 @@ Use Node.js 22 and npm, a MongoDB database, a Liveblocks project, and a Resend s
 
 ```sh
 npm ci
-(umask 077 && cp .env.example .env.local)
+```
+
+If you need a local env file, run `cp .env.example .env.local`. In PowerShell, use `Copy-Item .env.example .env.local`.
+
+Generate a secret and paste the output into `BETTER_AUTH_SECRET` in your local env file.
+
+```sh
 node -p "require('node:crypto').randomBytes(32).toString('hex')"
 ```
 
-On Windows PowerShell, use `Copy-Item .env.example .env.local` for the copy step. If you already have a local env file, add any missing settings to it.
-
-Fill in the required section of [.env.example](.env.example) in your local env file. Use a MongoDB URI that includes a database name, paste the generated value into `BETTER_AUTH_SECRET`, and add your Liveblocks and Resend settings. Leave `BETTER_AUTH_URL` at `http://localhost:3000` for local use.
+Set a MongoDB URI with a database name and fill in the Liveblocks and Resend settings from [.env.example](.env.example). Use `http://localhost:3000` for `BETTER_AUTH_URL`.
 
 | Optional feature       | Configuration                                                                                                                                                                                                  |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
