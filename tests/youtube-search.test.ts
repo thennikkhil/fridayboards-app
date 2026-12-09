@@ -23,8 +23,10 @@ it("refreshes an older cache entry with a request for 20 videos", async () => {
     id: { videoId: String(index) },
     snippet: { title: `Video ${index}`, channelTitle: "Channel" },
   }))
-  const fetchVideo = vi.fn(async (url: URL) => {
+  const fetchVideo = vi.fn(async (url: URL, options: RequestInit) => {
     expect(url.searchParams.get("maxResults")).toBe("20")
+    expect(url.searchParams.has("key")).toBe(false)
+    expect(new Headers(options.headers).get("x-goog-api-key")).toBe("test-key")
     return Response.json({ items })
   })
   vi.stubGlobal("fetch", fetchVideo)

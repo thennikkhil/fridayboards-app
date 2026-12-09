@@ -2,16 +2,7 @@
 import { useState, useTransition, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import {
-  Ellipsis,
-  ImageOff,
-  ImagePlus,
-  Pencil,
-  Sparkle,
-  ArrowRight,
-  Star,
-  Trash2,
-} from "lucide-react"
+import { Ellipsis, ImageOff, ImagePlus, Pencil, ArrowRight, Star, Trash2 } from "lucide-react"
 import { RecycleBin } from "./recycle-bin"
 import { BoardRenameDialog } from "./board-rename-dialog"
 import { BoardThumbnailDialog } from "./board-thumbnail-dialog"
@@ -70,10 +61,7 @@ function DashboardGreeting({ name }: { name: string }) {
     <div>
       <span className="kicker">{dateLabel ?? "\u00a0"}</span>
       <h1>
-        {greeting}, {name.trim().split(/\s+/)[0]}{" "}
-        <span className="tiny-sun" aria-hidden="true">
-          <Sparkle size="1em" aria-hidden="true" />
-        </span>
+        {greeting}, {name.trim().split(/\s+/)[0]}
       </h1>
       <p>Pick up where you left off or start a new board.</p>
     </div>
@@ -332,9 +320,6 @@ export function Dashboard({ data }: { data: DashData }) {
                   <span className="shared-empty-note yellow" />
                   <span className="shared-empty-note mint" />
                 </div>
-                <span className="shared-empty-spark">
-                  <Sparkle size="1em" aria-hidden="true" />
-                </span>
                 <span className="shared-empty-share">
                   <Icon name="share" size={18} />
                 </span>

@@ -4,6 +4,8 @@ import { memoryAdapter } from "better-auth/adapters/memory"
 
 import { acceptCorrectPassword, isLoginLocked, recordLoginFailure } from "../lib/login-attempts"
 
+vi.mock("server-only", () => ({}))
+
 vi.mock("../lib/login-attempts", () => ({
   acceptCorrectPassword: vi.fn(async () => true),
   isLoginLocked: vi.fn(async () => false),

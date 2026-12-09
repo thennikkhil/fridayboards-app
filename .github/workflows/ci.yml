@@ -17,6 +17,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Generate a temporary authentication secret
+        run: >-
+          node -e "const { appendFileSync } = require('node:fs');
+          const { randomBytes } = require('node:crypto');
+          appendFileSync(process.env.GITHUB_ENV, 'BETTER_AUTH_SECRET=' + randomBytes(32).toString('hex') + '\n')"
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
@@ -44,6 +49,6 @@ jobs:
           }
     env:
       MONGODB_URI: mongodb://127.0.0.1:27017/ci
-      BETTER_AUTH_SECRET: ci-secret-ci-secret-ci-secret-1234
       BETTER_AUTH_URL: http://localhost:3000
+      # Fixture for build and landing-page checks, which do not open a room.
       LIVEBLOCKS_SECRET_KEY: sk_dev_ci

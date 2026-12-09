@@ -9,7 +9,7 @@ import {
   useRoomContext,
 } from "@livekit/components-react"
 import { ConnectionState, RoomEvent, Track, type RemoteParticipant } from "livekit-client"
-import { Check, PhoneOff, Settings2, SmilePlus, Sparkles } from "lucide-react"
+import { Check, PhoneOff, Settings2, SlidersHorizontal, SmilePlus } from "lucide-react"
 import { useCallback, useEffect, useId, useRef, useState } from "react"
 import { toast } from "sonner"
 
@@ -199,7 +199,7 @@ export function CallControls() {
           disabled={!connected}
           onClick={() => setPanel(panel === "effects" ? null : "effects")}
         >
-          <Sparkles aria-hidden="true" />
+          <SlidersHorizontal aria-hidden="true" />
           <span>Effects</span>
         </button>
         <div className="board-call-device-control" onClick={() => setPanel(null)}>

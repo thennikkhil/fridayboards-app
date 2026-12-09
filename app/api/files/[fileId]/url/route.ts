@@ -28,6 +28,9 @@ export const GET = routeHandler(
     }
 
     const url = await presignDownload(file.key, file.name, EXPIRES_IN, file.contentType)
-    return Response.json({ url, expiresIn: EXPIRES_IN })
+    return Response.json(
+      { url, expiresIn: EXPIRES_IN },
+      { headers: { "Cache-Control": "no-store" } },
+    )
   },
 )

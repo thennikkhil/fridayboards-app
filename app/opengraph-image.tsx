@@ -26,9 +26,9 @@ export default function OpenGraphImage() {
         <span style={{ width: 72, height: 12, backgroundColor: "#b9ddc5" }} />
       </div>
       <div style={{ maxWidth: 940, fontSize: 92, fontWeight: 700, marginTop: 30 }}>
-        Work it out together.
+        A whiteboard for study groups
       </div>
-      <div style={{ fontSize: 34, marginTop: 20 }}>A shared whiteboard for study groups</div>
+      <div style={{ fontSize: 34, marginTop: 20 }}>A personal development project</div>
     </div>,
     size,
   )

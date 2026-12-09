@@ -128,25 +128,9 @@ button {
   align-items: center;
   gap: 50px;
 }
-.eyebrow,
 .kicker {
   font: 700 10px "Space Mono";
   letter-spacing: 1.4px;
-}
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background: #e8e2d7;
-  border-radius: 20px;
-  padding: 8px 12px;
-}
-.live-dot {
-  width: 7px;
-  height: 7px;
-  background: var(--coral);
-  border-radius: 50%;
-  box-shadow: 0 0 0 3px #f36f5335;
 }
 .hero h1 {
   margin: 24px 0 20px;
@@ -1008,10 +992,6 @@ button {
 .welcome-row p {
   color: #716d65;
   font-size: 14px;
-}
-.tiny-sun {
-  font-family: "DM Sans";
-  color: var(--coral);
 }
 .daily-note {
   width: 245px;
@@ -2544,12 +2524,6 @@ body:has(.profile-dialog[open]) {
 .shared-empty-note.mint {
   background-color: var(--mint);
   transform: rotate(-4deg);
-}
-.shared-empty-spark {
-  position: absolute;
-  top: -2px;
-  right: 5px;
-  font-size: 24px;
 }
 .shared-empty-share {
   position: absolute;

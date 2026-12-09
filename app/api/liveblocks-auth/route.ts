@@ -32,6 +32,9 @@ export const POST = routeHandler(
     s.allow(room, s.FULL_ACCESS)
     const { status, body } = await s.authorize()
     if (status >= 400) return Response.json({ error: "Board authorization failed." }, { status })
-    return new Response(body, { status, headers: { "Content-Type": "application/json" } })
+    return new Response(body, {
+      status,
+      headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+    })
   },
 )

@@ -1,65 +1,81 @@
-# fridayboards
+# FridayBoards
 
-fridayboards is a collaborative whiteboard for student study groups. Open a shared board to sketch a diagram, annotate a PDF, or write notes together. Each person can see the group's cursors and edits as they happen.
+FridayBoards is a shared whiteboard for study groups. I built it to see how a group could work through a problem together with a canvas, shared notes, and reference material in one place. It’s a personal development project that I work on when time allows. The core workflow is in place, and the limitations below explain where it’s still rough.
 
-## Local setup
+## What you can try
 
-1. Install Node.js 22 and npm. From the repository root, run `npm ci`.
-2. If you don’t have a local environment file, copy the template with `cp .env.example .env.local` on macOS or Linux, or `Copy-Item .env.example .env.local` in Windows PowerShell.
-3. Set `MONGODB_URI` to a MongoDB connection string with a database name, such as `mongodb://127.0.0.1:27017/fridayboards`. Set `BETTER_AUTH_URL` to `http://localhost:3000` and generate a private `BETTER_AUTH_SECRET` with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`.
-4. Set `RESEND_API_KEY` and `EMAIL_FROM` to send signup confirmation and password reset emails. Use a sender address on a domain verified in Resend.
-5. Set `LIVEBLOCKS_SECRET_KEY` to your Liveblocks project's secret key. The shared canvas and notes use Liveblocks rooms.
-6. Run `npm run dev` and open [localhost:3000](http://localhost:3000). Create an account, confirm your email, then create a board from the dashboard. Use **Share** to invite another account and try editing the same board together.
+- Create a study space, make a board, and invite someone to the space or to a single board.
+- Draw freehand, add shapes, text, sticky notes, and images, and see other participants’ cursors as they work.
+- Add collaborative rich-text notes, a shared timer or counter, and an embedded YouTube video.
+- Upload a PDF, mark it up in the browser, and download an annotated copy.
+- Start a voice or video call from a board. A call supports up to eight participants.
 
-### Rehearse the local fallback
+File uploads, calls, and YouTube keyword search need their respective service credentials. YouTube links can be pasted without a search key.
 
-Run `npm run build` and `npm run start` on port 3000 with your local environment settings. Use a working MongoDB instance and a Liveblocks key for your development project. Sign in with a verified demo account and reopen its prepared board. If the demo uses an uploaded PDF or a call, test those features with the settings below. This local fallback still needs internet for hosted services. Keep a screen recording for a fully offline demo.
+## How it works
 
-### Optional widgets and services
+| Part                      | Technology and responsibility                                                                                                                                                                                    |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App                       | Next.js App Router, React, TypeScript, Tailwind CSS, and custom CSS. One app serves the pages, server actions, and API routes.                                                                                   |
+| Accounts and board access | Better Auth handles email/password sign-in and sessions. Resend delivers verification and reset emails. MongoDB stores accounts, spaces, memberships, board metadata, and file records. App models use Mongoose. |
+| Realtime canvas           | Liveblocks stores canvas layers and widget state, and broadcasts cursors and selections. Each person controls their own zoom and viewport. Notes use a separate shared Tiptap document per widget.               |
+| Files and media           | Cloudflare R2 stores PDFs and images. EmbedPDF renders and annotates PDFs in the browser. LiveKit handles calls. The YouTube Data API supplies keyword search.                                                   |
 
-| Feature               | Configuration                                                                                                                                                                                                                                            |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PDF and image uploads | Set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_BUCKET`. Give the credentials read/write access to the bucket and configure bucket CORS for the app origin, including browser GET and PUT requests and the Content-Type header. |
-| Video calls           | Set `LIVEKIT_URL` to the project's WebSocket URL and provide `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`. Two board members can open the Video call widget to test the room.                                                                              |
-| YouTube search        | Enable the YouTube Data API v3 and set `YOUTUBE_API_KEY`. Pasting a video link works without a search key.                                                                                                                                               |
+### Opening a shared board
 
-Keep service credentials server-side. Set the same variables in your deployment environment and update `BETTER_AUTH_URL` to its public origin.
+The board page checks the session and board access in MongoDB. The Liveblocks authorization endpoint repeats the board access check before minting a credential scoped to that room. The browser then connects to Liveblocks to read and update the canvas. A direct board invite grants access to that board only. [Board page](app/board/%5BboardId%5D/page.tsx) · [Access rules](lib/db/access.ts) · [Room authorization](app/api/liveblocks-auth/route.ts)
 
-## Inside a board
+### Uploading a file
 
-Use the left toolbar to add a **Notes** widget. Each widget has its own shared document. Type `/` for headings, lists, checkboxes, quotes, code blocks, or a divider.
+The upload route checks board access and returns a short-lived R2 upload URL. The browser sends the bytes directly to the bucket. A confirmation route checks the stored file’s size and header before marking it ready. Board layers reference a file ID, which members exchange for a fresh download URL when needed. [Upload routes](app/api/files) · [R2 client](lib/r2.ts)
 
-The **Video call** widget supports up to eight participants. Camera and microphone access begins when you join, and an empty room closes after five minutes.
+## What’s unfinished
 
-## Working on the app
+- **PDF collaboration.** The uploaded PDF is shared. Annotations are local to the open viewer. Download the marked copy to keep your changes. Saving annotations back to the board and syncing them between users are still missing.
+- **Scheduled cleanup.** Expired boards and spaces are purged in batches when someone loads the dashboard. A scheduled job that runs without dashboard traffic is still missing.
+- **Offline use.** The board depends on Liveblocks for collaboration. A full offline editing and sync workflow is still missing.
+- **Browser and load testing.** CI covers automated tests and a Windows landing-page smoke check. A multi-user browser suite spanning account setup, invites, shared editing, uploads, and calls is still missing. Large boards and concurrent sessions also need load testing.
 
-`app/` contains Next.js routes and server actions. The canvas tools live in `components/whiteboard/`, and the collaborative widgets live in `components/widgets/`. MongoDB document types and schemas live in `lib/models/`.
+## Run locally
 
-### Follow a board session
+Use Node.js 22 and npm, a MongoDB database, a Liveblocks project, and a Resend sender on a verified domain.
 
-| File                                                     | What goes in and what comes out                                                                                    | Why it lives here                                                                                                  |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| [Authentication](lib/auth.ts)                            | An email and password can produce a session, a verification email, or a lockout response.                          | Every client goes through the same password checks and account-level attempt limit.                                |
-| [Board access](lib/db/access.ts)                         | A user ID and board ID resolve to permission or an access error.                                                   | Workspace members and direct board invitees can use the same board without gaining the same workspace permissions. |
-| [Server actions](app/actions.ts)                         | Form inputs and a server session drive changes to boards, spaces, favorites, and invites.                          | Each mutation checks who can make the change before writing to MongoDB.                                            |
-| [Canvas authorization](app/api/liveblocks-auth/route.ts) | A signed-in request names a room and receives a Liveblocks authorization response.                                 | Checking the board ID before granting room access keeps collaboration scoped to that board.                        |
-| [Whiteboard](components/whiteboard.tsx)                  | Board metadata, shared layers, and participant presence become a canvas. Editing sends mutations back to the room. | Everyone shares the content while each person keeps their own camera and active tool.                              |
-| [Dashboard](components/dashboard.tsx)                    | Workspace and board summaries become searchable cards and actions such as opening, renaming, and restoring boards. | Local search and menu state keep browsing responsive. Server actions check permissions again when saving.          |
+```sh
+npm ci
+(umask 077 && cp .env.example .env.local)
+node -p "require('node:crypto').randomBytes(32).toString('hex')"
+```
 
-### Follow a widget interaction
+On Windows PowerShell, use `Copy-Item .env.example .env.local` for the copy step. If you already have a local env file, add any missing settings to it.
 
-| Widget                                             | Input, output, and design choice                                                                                                                                     |
-| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Counter](components/widgets/counter.tsx)          | A button press applies this person's step size to the shared count. Others see the count change while keeping their own step size.                                   |
-| [Timer](components/widgets/board-timer.tsx)        | Start, pause, or reset updates a shared timestamp and elapsed time. Each browser computes the display locally, so ticking does not write to the board.               |
-| [Notes](components/widgets/notes/notes-widget.tsx) | Typing and formatting commands edit a Tiptap document. The widget ID selects its Liveblocks field so two notes on the same board stay separate.                      |
-| [YouTube](components/widgets/youtube.tsx)          | A link or search result selects a video and updates shared playback data. Search input and results stay local until someone picks a video.                           |
-| [PDF](components/widgets/pdf/pdf-widget.tsx)       | A stored file ID opens a document in the viewer. The viewer loads the uploaded bytes or a signed URL and adjusts for board zoom so selection lines up with the page. |
-| [Video call](components/widgets/call/index.tsx)    | Joining sends the board and widget IDs for a LiveKit ticket. Everyone in the same widget joins the same room, and leaving disconnects that person.                   |
+Fill in the required section of [.env.example](.env.example) in your local env file. Use a MongoDB URI that includes a database name, paste the generated value into `BETTER_AUTH_SECRET`, and add your Liveblocks and Resend settings. Leave `BETTER_AUTH_URL` at `http://localhost:3000` for local use.
 
-Use kebab-case for source filenames, PascalCase for React components, and the `use` prefix for hooks. Use US spelling. Keep comments to a single line when a decision needs explaining. API errors use tagged logs and JSON responses. Show failed actions with a toast and keep field-specific feedback next to its input.
+| Optional feature       | Configuration                                                                                                                                                                                                  |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Images and PDFs        | Fill in the `R2_*` variables. Use bucket-scoped credentials with read/write access and allow browser `GET` and `PUT` requests and the `Content-Type` header for your app origin in the bucket’s CORS settings. |
+| Voice and video calls  | Set `LIVEKIT_URL` to your LiveKit project’s `wss://` origin and fill in `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`.                                                                                            |
+| YouTube keyword search | Enable the YouTube Data API v3 and set `YOUTUBE_API_KEY`.                                                                                                                                                      |
 
-Run `npm run format` to format changes. CI runs the following checks:
+```sh
+npm run dev
+```
+
+Open [localhost:3000](http://localhost:3000), create an account, confirm your email, and make a board. To try collaboration, open a second browser profile and accept a board invite with a second account.
+
+Keep credentials in your ignored local env file or your hosting provider’s environment settings. Set `BETTER_AUTH_URL` to the deployed origin if you deploy the app. If a credential has been shared or committed, revoke it with the provider and replace it where it’s used.
+
+## Repository layout
+
+| Path                                                                                                       | What lives there                                                                                                 |
+| ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| [app/](app)                                                                                                | Pages, server actions for boards and spaces, and route handlers for auth, room credentials, uploads, and search. |
+| [components/whiteboard.tsx](components/whiteboard.tsx) and [components/whiteboard/](components/whiteboard) | Canvas rendering, tools, pointer input, camera, and layer editing.                                               |
+| [components/widgets/](components/widgets)                                                                  | Widget registry and the notes, timer, counter, PDF, YouTube, and call implementations.                           |
+| [lib/](lib)                                                                                                | Database models and access checks, service clients, and shared canvas logic.                                     |
+| [tests/](tests)                                                                                            | Vitest tests for access, account flows, canvas tools, uploads, and widgets.                                      |
+| [.github/workflows/ci.yml](.github/workflows/ci.yml)                                                       | Checks that run on Ubuntu and Windows.                                                                           |
+
+## Checks
 
 ```sh
 npm run format:check
@@ -69,4 +85,4 @@ npm test
 npm run build
 ```
 
-Start new commit subjects with `feat:` for features, `fix:` for bug fixes, or `chore:` for maintenance.
+Built by [Nikhil Kumar](https://github.com/thennikkhil).

@@ -11,7 +11,6 @@ export function Landing() {
         <Logo />
         <div className="nav-links">
           <a href="#features">Board tools</a>
-          <a href="#students">Group study</a>
         </div>
         <div className="nav-actions">
           <button className="text-btn" onClick={() => router.push("/auth")}>
@@ -26,17 +25,12 @@ export function Landing() {
       <main>
         <section className="hero">
           <div className="hero-copy">
-            <div className="eyebrow">
-              <span className="live-dot" /> A whiteboard for study groups
-            </div>
             <h1>
-              Work it out
-              <br />
-              <em>together.</em>
+              A whiteboard for <em>study groups</em>
             </h1>
             <p>
-              Bring a practice question to the board. Sketch your answer, compare notes with a
-              classmate, and keep the steps for your next study session.
+              Draw, share notes, and work through a practice question with a classmate on the same
+              board. FridayBoards is a personal project still in development.
             </p>
             <div className="hero-actions">
               <button className="coral-btn" onClick={() => router.push("/auth?next=/create")}>
@@ -116,7 +110,7 @@ export function Landing() {
           <div className="feature-grid">
             <article className="feature-card lavender">
               <div className="feature-icon">
-                <Icon name="spark" />
+                <Icon name="file" />
               </div>
               <h3>Mark up a reading</h3>
               <p>
@@ -131,7 +125,7 @@ export function Landing() {
                 </svg>
               </div>
             </article>
-            <article className="feature-card mint" id="students">
+            <article className="feature-card mint">
               <div className="feature-icon">
                 <Icon name="share" />
               </div>
@@ -153,7 +147,7 @@ export function Landing() {
             </article>
             <article className="feature-card peach">
               <div className="feature-icon">
-                <Icon name="music" />
+                <Icon name="play" />
               </div>
               <h3>Replay a lecture</h3>
               <p>

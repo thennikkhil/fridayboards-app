@@ -70,9 +70,8 @@ export const GET = routeHandler(
       videoEmbeddable: "true",
       maxResults: String(RESULT_LIMIT),
       q: query,
-      key,
     }).toString()
-    const r = await fetch(url)
+    const r = await fetch(url, { headers: { "x-goog-api-key": key } })
     if (!r.ok)
       return NextResponse.json(
         {

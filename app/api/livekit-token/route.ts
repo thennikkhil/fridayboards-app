@@ -85,6 +85,9 @@ export const POST = routeHandler(
       canUpdateOwnMetadata: true,
     })
 
-    return Response.json({ token: await token.toJwt(), serverUrl })
+    return Response.json(
+      { token: await token.toJwt(), serverUrl },
+      { headers: { "Cache-Control": "no-store" } },
+    )
   },
 )

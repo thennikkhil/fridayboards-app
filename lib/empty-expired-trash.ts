@@ -26,7 +26,10 @@ async function purgeBoards(boards: { _id: unknown }[]) {
       await purgeBoard(String(board._id))
     } catch (error: unknown) {
       // Keep the board so the next cleanup can retry.
-      console.error("[recycle-bin] Could not purge an expired board", error)
+      console.error(
+        "[recycle-bin] Could not purge an expired board",
+        error instanceof Error ? error.name : "Unknown error",
+      )
     }
   }
 }
@@ -61,6 +64,9 @@ export async function emptyExpiredTrash() {
       }
     }
   } catch (error: unknown) {
-    console.error("[recycle-bin] Could not run recycle bin cleanup", error)
+    console.error(
+      "[recycle-bin] Could not run recycle bin cleanup",
+      error instanceof Error ? error.name : "Unknown error",
+    )
   }
 }

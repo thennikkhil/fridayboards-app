@@ -19,6 +19,7 @@ const {
 }))
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
+vi.mock("@/lib/db", () => ({ connectDb: vi.fn() }))
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: getCookie, delete: deleteCookie }) }))
 vi.mock("@/lib/models", () => ({
   Workspace: {

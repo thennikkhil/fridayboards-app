@@ -51,6 +51,9 @@ export const POST = routeHandler(
       status: "pending",
     })
 
-    return Response.json({ fileId: String(file._id), uploadUrl })
+    return Response.json(
+      { fileId: String(file._id), uploadUrl },
+      { headers: { "Cache-Control": "no-store" } },
+    )
   },
 )
