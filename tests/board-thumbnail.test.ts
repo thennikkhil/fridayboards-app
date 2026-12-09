@@ -13,7 +13,7 @@ vi.mock("@/lib/session", () => ({
   getUser: requireUser,
   requireUser,
   isMember,
-  getMemberWorkspace: async () => (await isMember()) ? {} : null,
+  getMemberWorkspace: async () => ((await isMember()) ? {} : null),
 }))
 vi.mock("@/lib/models", () => ({
   Board: {
@@ -27,7 +27,8 @@ import { GET } from "@/app/api/boards/[boardId]/thumbnail/route"
 
 const boardId = "000000000000000000000001"
 const board = { _id: boardId, ownerId: "owner", workspaceId: "space" }
-const webp = "UklGRjgAAABXRUJQVlA4ICwAAACQAQCdASoCAAIAAUAmJaACdLoAA5gA/vBTH+j64RZGX/7Gb/56P/z0f6hgAA=="
+const webp =
+  "UklGRjgAAABXRUJQVlA4ICwAAACQAQCdASoCAAIAAUAmJaACdLoAA5gA/vBTH+j64RZGX/7Gb/56P/z0f6hgAA=="
 
 function upload(bytes: Uint8Array<ArrayBuffer>) {
   const form = new FormData()
@@ -70,7 +71,9 @@ describe("board thumbnails", () => {
   })
 
   it("rejects data that is mislabeled as WebP", async () => {
-    await expect(updateBoardThumbnail(boardId, upload(new Uint8Array(24)))).rejects.toThrow("Invalid WebP")
+    await expect(updateBoardThumbnail(boardId, upload(new Uint8Array(24)))).rejects.toThrow(
+      "Invalid WebP",
+    )
     expect(updateBoard).not.toHaveBeenCalled()
   })
 

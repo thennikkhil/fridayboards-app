@@ -1,5 +1,7 @@
 "use client"
 
+import { useErrorToast } from "@/lib/utils/use-error-toast"
+import { Logo } from "./ui-kit"
 import Link from "next/link"
 import { useState, type FormEvent } from "react"
 import { authClient } from "@/lib/auth-client"
@@ -9,6 +11,7 @@ export function PasswordReset({ token, invalid }: { token?: string; invalid: boo
   const [submitted, setSubmitted] = useState<"requested" | "reset" | null>(null)
   const [expired, setExpired] = useState(invalid)
   const [error, setError] = useState("")
+  useErrorToast(error || (expired ? "This link is invalid or expired." : undefined))
   const resetting = Boolean(token) && !expired
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -51,6 +54,7 @@ export function PasswordReset({ token, invalid }: { token?: string; invalid: boo
 
   return (
     <section className="auth-form">
+      <Logo />
       <h1>{resetting ? "Set a new password" : "Reset your password"}</h1>
       {submitted ? (
         <p role="status">
@@ -71,11 +75,25 @@ export function PasswordReset({ token, invalid }: { token?: string; invalid: boo
               <>
                 <label>
                   New password
-                  <input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required />
+                  <input
+                    name="password"
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    maxLength={128}
+                    required
+                  />
                 </label>
                 <label>
                   Confirm new password
-                  <input name="confirmation" type="password" autoComplete="new-password" minLength={8} maxLength={128} required />
+                  <input
+                    name="confirmation"
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    maxLength={128}
+                    required
+                  />
                 </label>
               </>
             ) : (
@@ -92,7 +110,9 @@ export function PasswordReset({ token, invalid }: { token?: string; invalid: boo
         </>
       )}
       <p className="switch-auth mt-4">
-        <Link className="underline" href="/auth">Back to sign in</Link>
+        <Link className="underline" href="/auth">
+          Back to sign in
+        </Link>
       </p>
     </section>
   )

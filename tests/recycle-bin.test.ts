@@ -12,7 +12,10 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
 vi.mock("@/lib/db", () => ({ connectDb: vi.fn() }))
 vi.mock("@/lib/session", () => ({ getMemberWorkspace, requireUser }))
 vi.mock("@/lib/models", () => ({
-  Board: { findOne: (...args: unknown[]) => ({ lean: () => findBoard(...args) }), collection: { updateOne: updateBoard } },
+  Board: {
+    findOne: (...args: unknown[]) => ({ lean: () => findBoard(...args) }),
+    collection: { updateOne: updateBoard },
+  },
   Workspace: { updateOne: updateSpace },
 }))
 

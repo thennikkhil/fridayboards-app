@@ -24,11 +24,17 @@ export function isBoardImage(type: string): type is (typeof IMAGE_TYPES)[number]
 export function matchesBoardFileHeader(type: BoardFileType, bytes: Uint8Array) {
   const text = new TextDecoder().decode(bytes)
   switch (type) {
-    case PDF_CONTENT_TYPE: return text.startsWith("%PDF-")
-    case "image/png": return [137, 80, 78, 71, 13, 10, 26, 10].every((byte, i) => bytes[i] === byte)
-    case "image/jpeg": return bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255
-    case "image/webp": return text.startsWith("RIFF") && new TextDecoder().decode(bytes.subarray(8, 12)) === "WEBP"
-    case "image/gif": return text.startsWith("GIF87a") || text.startsWith("GIF89a")
-    default: return false
+    case PDF_CONTENT_TYPE:
+      return text.startsWith("%PDF-")
+    case "image/png":
+      return [137, 80, 78, 71, 13, 10, 26, 10].every((byte, i) => bytes[i] === byte)
+    case "image/jpeg":
+      return bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255
+    case "image/webp":
+      return text.startsWith("RIFF") && new TextDecoder().decode(bytes.subarray(8, 12)) === "WEBP"
+    case "image/gif":
+      return text.startsWith("GIF87a") || text.startsWith("GIF89a")
+    default:
+      return false
   }
 }

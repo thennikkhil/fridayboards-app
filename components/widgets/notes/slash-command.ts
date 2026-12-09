@@ -1,15 +1,12 @@
-import { Extension, type Editor, type Range } from "@tiptap/core";
-import Suggestion, {
-  type SuggestionKeyDownProps,
-  type SuggestionProps,
-} from "@tiptap/suggestion";
+import { Extension, type Editor, type Range } from "@tiptap/core"
+import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from "@tiptap/suggestion"
 
 export type SlashItem = {
-  title: string;
-  hint: string;
-  keywords: string[];
-  run: (editor: Editor, range: Range) => void;
-};
+  title: string
+  hint: string
+  keywords: string[]
+  run: (editor: Editor, range: Range) => void
+}
 
 export const SLASH_ITEMS: SlashItem[] = [
   {
@@ -22,19 +19,22 @@ export const SLASH_ITEMS: SlashItem[] = [
     title: "Heading 1",
     hint: "Big section title",
     keywords: ["h1", "title"],
-    run: (editor, range) => editor.chain().focus().deleteRange(range).setHeading({ level: 1 }).run(),
+    run: (editor, range) =>
+      editor.chain().focus().deleteRange(range).setHeading({ level: 1 }).run(),
   },
   {
     title: "Heading 2",
     hint: "Medium heading",
     keywords: ["h2"],
-    run: (editor, range) => editor.chain().focus().deleteRange(range).setHeading({ level: 2 }).run(),
+    run: (editor, range) =>
+      editor.chain().focus().deleteRange(range).setHeading({ level: 2 }).run(),
   },
   {
     title: "Heading 3",
     hint: "Small heading",
     keywords: ["h3"],
-    run: (editor, range) => editor.chain().focus().deleteRange(range).setHeading({ level: 3 }).run(),
+    run: (editor, range) =>
+      editor.chain().focus().deleteRange(range).setHeading({ level: 3 }).run(),
   },
   {
     title: "Bullet list",
@@ -72,33 +72,62 @@ export const SLASH_ITEMS: SlashItem[] = [
     keywords: ["hr", "line"],
     run: (editor, range) => editor.chain().focus().deleteRange(range).setHorizontalRule().run(),
   },
-];
+]
 
 export type SlashBridge = {
-  onStart: (props: SuggestionProps<SlashItem>) => void;
-  onUpdate: (props: SuggestionProps<SlashItem>) => void;
-  onKeyDown: (props: SuggestionKeyDownProps) => boolean;
-  onExit: () => void;
-};
+  onStart: (props: SuggestionProps<SlashItem>) => void
+  onUpdate: (props: SuggestionProps<SlashItem>) => void
+  onKeyDown: (props: SuggestionKeyDownProps) => boolean
+  onExit: () => void
+}
+
+export function getSlashMenuPosition({
+  width,
+  top,
+  bottom,
+  anchor,
+  menuWidth,
+  menuHeight,
+}: {
+  width: number
+  top: number
+  bottom: number
+  anchor: { x: number; top: number; bottom: number }
+  menuWidth: number
+  menuHeight: number
+}) {
+  if (anchor.bottom < top || anchor.top > bottom) return null
+  const gap = 6
+  const below = bottom - anchor.bottom - gap * 2
+  const above = anchor.top - top - gap * 2
+  const placeBelow = below >= menuHeight || below >= above
+  const maxHeight = Math.min(menuHeight, placeBelow ? below : above)
+  if (maxHeight <= 0) return null
+  return {
+    left: Math.min(Math.max(gap, anchor.x), Math.max(gap, width - menuWidth - gap)),
+    top: placeBelow ? anchor.bottom + gap : anchor.top - gap - maxHeight,
+    maxHeight,
+  }
+}
 
 export const SlashCommand = Extension.create<{ bridge: SlashBridge | null }>({
   name: "slashCommand",
   addOptions() {
-    return { bridge: null };
+    return { bridge: null }
   },
   addProseMirrorPlugins() {
-    const bridge = this.options.bridge;
+    const bridge = this.options.bridge
     return [
       Suggestion<SlashItem, SlashItem>({
         editor: this.editor,
         char: "/",
         items: ({ query }) => {
-          const normalizedQuery = query.toLowerCase();
+          const normalizedQuery = query.toLowerCase()
           return SLASH_ITEMS.filter(
             (item) =>
               item.title.toLowerCase().includes(normalizedQuery) ||
               item.keywords.some((keyword) => keyword.includes(normalizedQuery)),
-          );
+          )
         },
         command: ({ editor, range, props }) => props.run(editor, range),
         render: () => ({
@@ -108,6 +137,6 @@ export const SlashCommand = Extension.create<{ bridge: SlashBridge | null }>({
           onExit: () => bridge?.onExit(),
         }),
       }),
-    ];
+    ]
   },
-});
+})

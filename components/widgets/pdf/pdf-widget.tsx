@@ -1,16 +1,31 @@
-"use client";
+"use client"
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import type React from "react";
-import { toast } from "sonner";
-import { Trash2 } from "lucide-react";
+import { useErrorToast } from "@/lib/utils/use-error-toast"
+import { useEffect, useMemo, useRef, useState } from "react"
+import type React from "react"
+import { toast } from "sonner"
+import { Trash2 } from "lucide-react"
 
-import { AnnotationLayer, AnnotationMenu, annotationPlugin, useAnnotation, useAnnotationState } from "@embedpdf/react/annotation";
-import { commandsPlugin, standardCommands, useCommandShortcuts, useCommandsEvent } from "@embedpdf/react/commands";
-import { historyPlugin } from "@embedpdf/react/history";
-import { interactionPlugin } from "@embedpdf/react/interaction";
-import { RenderLayer, renderPlugin } from "@embedpdf/react/render";
-import { DocumentGate, Viewer } from "@embedpdf/react/runtime";
+import {
+  AnnotationLayer,
+  AnnotationMenu,
+  annotationKey,
+  annotationPlugin,
+  useAnnotation,
+  useAnnotationEvent,
+  useAnnotationState,
+  type Annotation,
+} from "@embedpdf/react/annotation"
+import {
+  commandsPlugin,
+  standardCommands,
+  useCommandShortcuts,
+  useCommandsEvent,
+} from "@embedpdf/react/commands"
+import { historyPlugin } from "@embedpdf/react/history"
+import { interactionPlugin } from "@embedpdf/react/interaction"
+import { RenderLayer, renderPlugin } from "@embedpdf/react/render"
+import { DocumentGate, Viewer } from "@embedpdf/react/runtime"
 import {
   SelectionClipboard,
   SelectionHandles,
@@ -19,69 +34,57 @@ import {
   copySelection,
   selectionPlugin,
   useSelection,
-} from "@embedpdf/react/selection";
-import { Stage, stagePlugin } from "@embedpdf/react/stage";
+} from "@embedpdf/react/selection"
+import { Stage, stagePlugin } from "@embedpdf/react/stage"
 
-import { CANVAS_IGNORE_ATTR } from "@/lib/utils/widget-events";
+import { CANVAS_IGNORE_ATTR } from "@/lib/utils/widget-events"
 
-import { PdfToolbar } from "./pdf-toolbar";
+import { PdfToolbar } from "./pdf-toolbar"
+import { pdfEngine } from "./pdf-engine"
+import { readFreshPdf } from "./upload-pdf"
 
-type Props = { fileId: string; fileName: string };
+type Props = { fileId: string; fileName: string; canvasScale: number }
 
-function usePdfEngine() {
-  const [engine, setEngine] = useState<any>(null);
+export const PDF_VIEWER_PLUGINS = [
+  stagePlugin(),
+  renderPlugin(),
+  interactionPlugin(),
+  selectionPlugin(),
+  annotationPlugin({
+    // Markup drags should select text even over an existing annotation.
+    tools: [
+      { id: "highlight", enables: ["text-select"], cursor: "text" },
+      { id: "underline", enables: ["text-select"], cursor: "text" },
+    ],
+  }),
+  historyPlugin(),
+  commandsPlugin({ commands: [...standardCommands] }),
+]
 
-  useEffect(() => {
-    let cancelled = false;
-    void import("@embedpdf/engine").then(({ localEngine }) => {
-      if (!cancelled) setEngine(localEngine());
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+async function fetchPdf(fileId: string, signal: AbortSignal) {
+  try {
+    const fresh = await readFreshPdf(fileId, signal)
+    if (fresh) return { kind: "bytes" as const, bytes: new Uint8Array(fresh) }
 
-  return engine;
-}
-
-function usePdfBytes(fileId: string) {
-  const [state, setState] = useState<{ bytes?: Uint8Array; error?: string }>({});
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setState({});
-    void (async () => {
-      try {
-        const linkResponse = await fetch(`/api/files/${fileId}/url`, { signal: controller.signal });
-        if (linkResponse.status === 403) throw new Error("You don't have access to this file.");
-        if (linkResponse.status === 404) throw new Error("This PDF is no longer available.");
-        if (!linkResponse.ok) throw new Error("Couldn't get the file link.");
-        const { url } = (await linkResponse.json()) as { url: string };
-
-        const response = await fetch(url, { signal: controller.signal });
-        if (!response.ok) throw new Error(`File storage returned ${response.status}.`);
-        setState({ bytes: new Uint8Array(await response.arrayBuffer()) });
-      } catch (err) {
-        if (controller.signal.aborted) return;
-        console.error("PDF load failed", err);
-        setState({
-          error:
-            err instanceof TypeError
-              ? "Couldn't reach file storage. Check the bucket's CORS rule."
-              : err instanceof Error
-                ? err.message
-                : "This PDF couldn't be loaded.",
-        });
-      }
-    })();
-    return () => controller.abort();
-  }, [fileId]);
-
-  return state;
+    const link = await fetch(`/api/files/${encodeURIComponent(fileId)}/url`, { signal })
+    if (link.status === 401) throw new Error("Sign in to open this PDF.")
+    if (link.status === 403) throw new Error("You don’t have access to this PDF.")
+    if (link.status === 404) throw new Error("This PDF is no longer available.")
+    if (!link.ok) throw new Error("Couldn’t get the PDF link.")
+    const { url } = (await link.json()) as { url: string }
+    const response = await fetch(url, { signal })
+    if (!response.ok) throw new Error("Couldn’t download the PDF from storage.")
+    return { kind: "bytes" as const, bytes: new Uint8Array(await response.arrayBuffer()) }
+  } catch (error: unknown) {
+    if (!signal.aborted && error instanceof TypeError) {
+      throw new Error("Couldn’t reach file storage. Check your connection and try again.")
+    }
+    throw error
+  }
 }
 
 function SelectionActions() {
-  const selection = useSelection();
+  const selection = useSelection()
   return (
     <div className="flex gap-1 rounded-lg border bg-popover p-1 text-popover-foreground shadow-md">
       {selection.canCopy() && (
@@ -105,144 +108,237 @@ function SelectionActions() {
         Clear
       </button>
     </div>
-  );
+  )
 }
 
-/**
- * Clears the text selection after the "copy" command runs (e.g. Ctrl+C),
- * so copied text goes back to normal immediately.
- */
 function CopyThenClear() {
-  const selection = useSelection();
+  const selection = useSelection()
   useCommandsEvent(
     (commands) => commands.onExecuted,
     (event) => {
       if (event.commandId === "copy") {
-        selection.clear();
+        selection.clear()
       }
     },
-  );
-  return null;
+  )
+  return null
 }
 
-/** Floating menu that appears when one or more annotations are selected. */
 function AnnotationActions() {
-  const annotation = useAnnotation();
-  const { selected } = useAnnotationState((s) => ({ selected: s.selected }));
+  const annotation = useAnnotation()
+  const { selected, editing } = useAnnotationState((state) => ({
+    selected: state.selected,
+    editing: state.editing,
+  }))
 
-  if (!selected.length) return null;
+  if (!selected.length || editing) return null
 
+  const note = selected.length === 1 && selected[0].subtype === "text" ? selected[0] : null
   return (
-    <div className="flex gap-1 rounded-lg border bg-popover p-1 text-popover-foreground shadow-md">
+    <div className="board-pdf-annotation-menu">
+      {note && <PdfNoteEditor key={annotationKey(note.ref)} note={note} />}
       <button
         type="button"
         title="Delete selected annotation (Delete)"
         aria-label="Delete selected annotation"
+        disabled={
+          !selected.every(({ ref }) => annotation.canDelete(ref) && annotation.isEditable(ref))
+        }
         className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-sm font-medium text-destructive hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        onClick={() => void annotation.selection.delete().catch(() => toast.error("Couldn't delete the annotation."))}
+        onClick={() =>
+          void annotation.selection
+            .delete()
+            .catch(() => toast.error("Couldn't delete the annotation."))
+        }
       >
         <Trash2 className="size-3.5" />
         Delete
       </button>
     </div>
-  );
+  )
 }
 
-/** Wires standard keyboard shortcuts (Ctrl+C for copy, Delete to erase, Ctrl+Z for undo, etc.) */
+function PdfNoteEditor({ note }: { note: Annotation }) {
+  const { comments } = useAnnotation()
+  const [draft, setDraft] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const contents = note.contents ?? ""
+  const canEdit = comments.canSetText(note.ref)
+
+  return (
+    <form
+      onSubmit={async (event) => {
+        event.preventDefault()
+        if (draft === null || saving || !canEdit) return
+        setSaving(true)
+        try {
+          await comments.setText(note.ref, draft)
+          setDraft(null)
+        } catch {
+          toast.error("Couldn’t save this PDF note.")
+        } finally {
+          setSaving(false)
+        }
+      }}
+    >
+      <label>
+        Sticky note
+        <textarea
+          autoFocus={canEdit}
+          value={draft ?? contents}
+          onChange={(event) => setDraft(event.currentTarget.value)}
+          readOnly={!canEdit || saving}
+          placeholder="Write a note…"
+          rows={3}
+        />
+      </label>
+      {canEdit && (
+        <button
+          className="thumbnail-secondary"
+          disabled={draft === null || draft === contents || saving}
+          type="submit"
+        >
+          {saving ? "Saving…" : "Save note"}
+        </button>
+      )}
+    </form>
+  )
+}
+
+function AnnotationErrors() {
+  useAnnotationEvent(
+    (annotation) => annotation.onWriteFailed,
+    () => toast.error("Couldn’t apply the PDF annotation.", { id: "pdf-annotation-write" }),
+  )
+  return null
+}
+
 function PdfShortcuts({ target }: { target: React.RefObject<HTMLElement | null> }) {
-  useCommandShortcuts({ target });
-  return null;
+  useCommandShortcuts({ target })
+  return null
 }
 
 function Loading() {
   return (
-    <div className="flex h-full flex-col gap-3 p-4" aria-busy="true">
-      <div className="h-8 w-2/3 animate-pulse rounded-md bg-muted" />
+    <div className="flex h-full flex-col gap-3 p-4" role="status">
+      <p className="text-sm text-muted-foreground">Opening PDF…</p>
       <div className="min-h-0 flex-1 animate-pulse rounded-md bg-muted" />
     </div>
-  );
+  )
 }
 
-export function PdfWidget({ fileId, fileName }: Props) {
-  const rootRef = useRef<HTMLDivElement>(null);
-  const engine = usePdfEngine();
-  const { bytes, error } = usePdfBytes(fileId);
+function PdfFailure({ message, retry }: { message: string; retry?: () => void }) {
+  useErrorToast(message)
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground">
+      <p role="alert">{message}</p>
+      {retry && (
+        <button type="button" className="thumbnail-secondary" onClick={retry}>
+          Try again
+        </button>
+      )}
+    </div>
+  )
+}
 
-  const plugins = useMemo(
+export function PdfWidget({ fileId, fileName, canvasScale }: Props) {
+  const rootRef = useRef<HTMLDivElement>(null)
+  const [attempt, setAttempt] = useState(0)
+  const initialDocuments = useMemo(
     () => [
-      stagePlugin(),
-      renderPlugin(),
-      interactionPlugin(),
-      selectionPlugin(),
-      annotationPlugin(),
-      historyPlugin(),
-      commandsPlugin({ commands: [...standardCommands] }),
+      {
+        name: fileName,
+        source: (signal: AbortSignal) => fetchPdf(fileId, signal),
+      },
     ],
-    [],
-  );
+    [fileId, fileName],
+  )
+  const loading = <Loading />
+  const failure = (message: string, retry = true) => (
+    <PdfFailure
+      message={message}
+      retry={retry ? () => setAttempt((value) => value + 1) : undefined}
+    />
+  )
 
   useEffect(() => {
-    const el = rootRef.current;
-    if (!el) return;
-    const stop = (e: WheelEvent) => e.stopPropagation();
-    el.addEventListener("wheel", stop, { passive: true });
-    return () => el.removeEventListener("wheel", stop);
-  }, []);
+    const el = rootRef.current
+    if (!el) return
+    const stop = (e: WheelEvent) => e.stopPropagation()
+    el.addEventListener("wheel", stop, { passive: true })
+    return () => el.removeEventListener("wheel", stop)
+  }, [])
 
   return (
     <div
       ref={rootRef}
       tabIndex={-1}
       {...{ [CANVAS_IGNORE_ATTR]: "" }}
-      onPointerDown={() => rootRef.current?.focus({ preventScroll: true })}
-      className="flex h-full w-full flex-col overflow-hidden bg-muted/40 outline-none"
+      onPointerDown={(event) => {
+        if (
+          event.target instanceof Element &&
+          event.target.closest(
+            "button, input, textarea, select, a[href], [contenteditable]:not([contenteditable=false])",
+          )
+        )
+          return
+        event.currentTarget.focus({ preventScroll: true })
+      }}
+      className="board-pdf-view flex flex-col overflow-hidden bg-muted/40 outline-none"
+      // EmbedPDF uses viewport coordinates for input and untransformed dimensions for layout.
+      style={{
+        width: `${canvasScale * 100}%`,
+        height: `${canvasScale * 100}%`,
+        transform: `scale(${1 / canvasScale})`,
+      }}
     >
-      {error ? (
-        <div className="flex h-full items-center justify-center p-6 text-center text-sm text-muted-foreground">
-          {error} Check your connection, then close and re-add the widget.
-        </div>
-      ) : !bytes || !engine ? (
-        <Loading />
-      ) : (
-        <Viewer
-          engine={engine}
-          plugins={plugins}
-          initialDocuments={[
-            {
-              source: async () => ({ kind: "bytes", id: fileId, bytes: bytes.slice() }),
-            },
-          ]}
+      <Viewer
+        key={`${fileId}:${attempt}`}
+        engine={pdfEngine}
+        plugins={PDF_VIEWER_PLUGINS}
+        initialDocuments={initialDocuments}
+        fallback={loading}
+        renderError={() => failure("Couldn’t start the PDF viewer.")}
+      >
+        <DocumentGate
+          fallback={loading}
+          error={({ error }) => failure(error.message)}
+          locked={() =>
+            failure(
+              "This PDF is password-protected. Upload an unlocked copy to open it here.",
+              false,
+            )
+          }
         >
-          <DocumentGate fallback={<Loading />}>
-            <PdfToolbar fileName={fileName} />
-            <SelectionClipboard target={rootRef} />
-            <PdfShortcuts target={rootRef} />
-            <CopyThenClear />
-            <Stage
-              className="min-h-0 flex-1"
-              overlay={
-                <>
-                  <SelectionMenu placement="top" gap={8}>
-                    <SelectionActions />
-                  </SelectionMenu>
-                  <SelectionHandles />
-                  <AnnotationMenu placement="top" gap={8}>
-                    <AnnotationActions />
-                  </AnnotationMenu>
-                </>
-              }
-            >
-              {() => (
-                <>
-                  <RenderLayer />
-                  <SelectionLayer />
-                  <AnnotationLayer />
-                </>
-              )}
-            </Stage>
-          </DocumentGate>
-        </Viewer>
-      )}
+          <PdfToolbar fileName={fileName} />
+          <SelectionClipboard target={rootRef} />
+          <PdfShortcuts target={rootRef} />
+          <CopyThenClear />
+          <AnnotationErrors />
+          <Stage
+            className="min-h-0 flex-1"
+            overlay={
+              <>
+                <SelectionMenu placement="top" gap={8}>
+                  <SelectionActions />
+                </SelectionMenu>
+                <SelectionHandles />
+                <AnnotationMenu placement="top" gap={8}>
+                  <AnnotationActions />
+                </AnnotationMenu>
+              </>
+            }
+          >
+            {() => (
+              <>
+                <RenderLayer />
+                <SelectionLayer />
+                <AnnotationLayer />
+              </>
+            )}
+          </Stage>
+        </DocumentGate>
+      </Viewer>
     </div>
-  );
+  )
 }

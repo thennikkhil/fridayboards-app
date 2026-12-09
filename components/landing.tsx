@@ -1,4 +1,5 @@
 "use client"
+import { Heart, Music, Smile } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { Icon, Logo } from "./ui-kit"
 
@@ -9,15 +10,14 @@ export function Landing() {
       <nav className="topnav">
         <Logo />
         <div className="nav-links">
-          <a href="#features">Features</a>
-          <a href="#students">For students</a>
+          <a href="#features">Board tools</a>
         </div>
         <div className="nav-actions">
           <button className="text-btn" onClick={() => router.push("/auth")}>
-            Log in
+            Sign in
           </button>
-          <button className="ink-btn small" onClick={() => router.push("/auth")}>
-            Start creating <Icon name="arrow" size={16} />
+          <button className="ink-btn small" onClick={() => router.push("/dashboard")}>
+            Open dashboard <Icon name="arrow" size={16} />
           </button>
         </div>
       </nav>
@@ -25,50 +25,31 @@ export function Landing() {
       <main>
         <section className="hero">
           <div className="hero-copy">
-            <div className="eyebrow">
-              <span className="live-dot" /> Made for curious minds
-            </div>
             <h1>
-              Think it.
-              <br />
-              <em>Make it visible.</em>
+              A whiteboard for <em>study groups</em>
             </h1>
             <p>
-              The cozy collaborative canvas for notes, ideas, study sessions,
-              and beautifully organized chaos.
+              Draw, share notes, and work through a practice question with a classmate on the same
+              board. FridayBoards is a personal project still in development.
             </p>
             <div className="hero-actions">
-              <button className="coral-btn" onClick={() => router.push("/dashboard")}>
-                Create your first board <Icon name="arrow" />
+              <button className="coral-btn" onClick={() => router.push("/auth?next=/create")}>
+                Create a board <Icon name="arrow" />
               </button>
               <button
                 className="watch-btn"
-                onClick={() => document.getElementById("features")?.scrollIntoView({ behavior: "smooth" })}
+                onClick={() =>
+                  document.getElementById("features")?.scrollIntoView({ behavior: "smooth" })
+                }
               >
                 <span>
-                  <Icon name="play" size={17} />
+                  <Icon name="chevron" size={17} />
                 </span>{" "}
-                Watch how it works
+                Explore board tools
               </button>
             </div>
-            <div className="friend-proof">
-              <div className="avatar-stack">
-                <i className="av a1">M</i>
-                <i className="av a2">J</i>
-                <i className="av a3">A</i>
-                <i className="av a4">+2k</i>
-              </div>
-              <span>
-                Loved by students who
-                <br />
-                think outside the lines.
-              </span>
-            </div>
           </div>
-          <div
-            className="hero-art"
-            aria-label="A playful preview of a collaborative moodboard"
-          >
+          <div className="hero-art" aria-label="Example study board about coastal erosion">
             <div className="orbit orbit-one" />
             <div className="orbit orbit-two" />
             <div className="paper board-preview">
@@ -80,31 +61,36 @@ export function Landing() {
               </div>
               <div className="tape" />
               <div className="yellow-note">
-                <b>Big idea!</b>
+                <b>Coastal erosion</b>
                 <br />
                 <span>
-                  what if studying
+                  How do waves
                   <br />
-                  felt like playing?
+                  shape a cliff?
                 </span>
-                <div className="note-smile">⌣</div>
+                <div className="note-smile">
+                  <Smile size="1em" aria-hidden="true" />
+                </div>
               </div>
               <div className="mini-card">
                 <div className="sunset" />
-                <b>Visual research</b>
-                <small>12 references</small>
+                <b>Coast at low tide</b>
+                <small>Field notes</small>
               </div>
               <div className="scribble">
-                ideas
+                waves
                 <br />
-                <i>everywhere</i>
+                <i>wear down rock</i>
               </div>
               <svg className="doodle-arrow" viewBox="0 0 120 70">
                 <path d="M4 20c30-20 70-10 92 25M84 37l13 9-4-15" />
               </svg>
             </div>
             <div className="floating-comment">
-              this feels right! <b>♡</b>
+              I’ll sketch the cliff.{" "}
+              <b>
+                <Heart size="1em" aria-hidden="true" />
+              </b>
             </div>
             <div className="sticker flower">
               <i />
@@ -117,59 +103,43 @@ export function Landing() {
           </div>
         </section>
 
-        <section className="ticker">
-          <span>Brainstorm together</span>
-          <b>✦</b>
-          <span>Study visually</span>
-          <b>✦</b>
-          <span>Make ideas move</span>
-          <b>✦</b>
-          <span>Stay in your flow</span>
-        </section>
-
         <section className="features" id="features">
           <div className="section-heading">
-            <span>YOUR BRAIN, UNBOXED</span>
-            <h2>
-              Everything you need.
-              <br />
-              <em>Nothing you don't.</em>
-            </h2>
+            <h2>On the study board</h2>
           </div>
           <div className="feature-grid">
             <article className="feature-card lavender">
               <div className="feature-icon">
-                <Icon name="spark" />
+                <Icon name="file" />
               </div>
-              <h3>A canvas that keeps up</h3>
+              <h3>Mark up a reading</h3>
               <p>
-                Sketch, type, paste, link. Follow every thought without breaking
-                your flow.
+                Add a PDF, highlight a passage, and jot down the question you want to ask in class.
               </p>
               <div className="feature-art flow-art">
-                <span>research</span>
-                <span>idea!</span>
-                <span>final-ish</span>
+                <span>passage</span>
+                <span>question</span>
+                <span>notes</span>
                 <svg viewBox="0 0 220 95">
                   <path d="M30 60c45-70 80 45 145-20" />
                 </svg>
               </div>
             </article>
-            <article className="feature-card mint" id="students">
+            <article className="feature-card mint">
               <div className="feature-icon">
                 <Icon name="share" />
               </div>
-              <h3>Better, together</h3>
+              <h3>Compare solutions</h3>
               <p>
-                Invite your project crew. See cursors, leave notes, and build in
-                real time.
+                Share a board with a classmate. Follow their cursor as they draw, or start a call to
+                talk through a tricky step.
               </p>
               <div className="feature-art people-art">
                 <i>M</i>
                 <i>J</i>
                 <i>A</i>
                 <div>
-                  3 minds
+                  3 classmates
                   <br />
                   <b>one board</b>
                 </div>
@@ -177,18 +147,19 @@ export function Landing() {
             </article>
             <article className="feature-card peach">
               <div className="feature-icon">
-                <Icon name="music" />
+                <Icon name="play" />
               </div>
-              <h3>Set the mood</h3>
+              <h3>Replay a lecture</h3>
               <p>
-                Embed videos, play focus beats, and make study time feel less
-                like a chore.
+                Add a YouTube video beside your notes. Pause on a diagram and draw your own version.
               </p>
               <div className="feature-art player">
-                <div className="album">♫</div>
+                <div className="album">
+                  <Music size="1em" aria-hidden="true" />
+                </div>
                 <div>
-                  <b>soft focus radio</b>
-                  <small>study club · 2:31</small>
+                  <b>Coasts and waves</b>
+                  <small>Lecture clip · 2:31</small>
                   <div className="soundbars">
                     <i />
                     <i />
@@ -204,9 +175,8 @@ export function Landing() {
       </main>
       <footer className="landing-footer">
         <Logo />
-        <span>Make space for good ideas.</span>
         <button onClick={() => router.push("/auth")}>
-          Join the club <Icon name="arrow" size={16} />
+          Sign in <Icon name="arrow" size={16} />
         </button>
       </footer>
     </div>

@@ -1,8 +1,8 @@
 import { headers, cookies } from "next/headers"
 import { redirect } from "next/navigation"
-import { nanoid } from "nanoid"
 import { auth } from "./auth"
 import { connectDb } from "./db"
+import { newWorkspaceInviteCode } from "./invite-codes"
 import { Workspace, Membership } from "./models"
 import type { MembershipDoc, WorkspaceDoc } from "./models/types"
 
@@ -19,22 +19,28 @@ export async function requireUser() {
 
 export async function createWorkspaceFor(userId: string, name: string) {
   await connectDb()
-  const ws = await Workspace.create({ name, ownerId: userId, inviteCode: nanoid(10) })
+  const ws = await Workspace.create({ name, ownerId: userId, inviteCode: newWorkspaceInviteCode() })
   await Membership.create({ workspaceId: String(ws._id), userId, role: "owner" })
   return ws
 }
 
-/** Workspaces the user belongs to + the current one (cookie, else first). Creates a default one if none. */
 export async function getWorkspaces(user: { id: string; name: string }) {
   await connectDb()
   const ms = await Membership.find({ userId: user.id }).lean<MembershipDoc[]>()
-  const spaces = await Workspace.find({ _id: { $in: ms.map((m) => m.workspaceId) }, deletedAt: null })
-    .sort({ createdAt: 1 }).lean<WorkspaceDoc[]>()
+  const spaces = await Workspace.find({
+    _id: { $in: ms.map((m) => m.workspaceId) },
+    deletedAt: null,
+  })
+    .sort({ createdAt: 1 })
+    .lean<WorkspaceDoc[]>()
   if (!spaces.length) {
     spaces.push(await createWorkspaceFor(user.id, `${user.name.split(" ")[0]}'s space`))
   }
   const list = spaces.map((w) => ({
-    id: String(w._id), name: w.name, icon: w.icon ?? "dot", owned: w.ownerId === user.id,
+    id: String(w._id),
+    name: w.name,
+    icon: w.icon ?? "dot",
+    owned: w.ownerId === user.id,
   }))
   const wanted = (await cookies()).get("ws")?.value
   const current = list.find((w) => w.id === wanted) ?? list[0]

@@ -12,7 +12,7 @@ const BATCH_SIZE = 10
 async function purgeBoard(id: string) {
   try {
     await liveblocks.deleteRoom(id)
-  } catch (error) {
+  } catch (error: unknown) {
     if (!(error instanceof LiveblocksError && error.status === 404)) throw error
   }
   await deleteBoardFiles(id)
@@ -24,9 +24,12 @@ async function purgeBoards(boards: { _id: unknown }[]) {
   for (const board of boards) {
     try {
       await purgeBoard(String(board._id))
-    } catch (error) {
-      // Leave the board in storage so a later run can retry unfinished cleanup.
-      console.error("Could not purge an expired board", error)
+    } catch (error: unknown) {
+      // Keep the board so the next cleanup can retry.
+      console.error(
+        "[recycle-bin] Could not purge an expired board",
+        error instanceof Error ? error.name : "Unknown error",
+      )
     }
   }
 }
@@ -36,20 +39,34 @@ export async function emptyExpiredTrash() {
     await connectDb()
     const expired = { deletedAt: { $lte: recycleBinCutoff() } }
     const [boards, spaces] = await Promise.all([
-      Board.find(expired).sort({ deletedAt: 1 }).select("_id").limit(BATCH_SIZE).lean<{ _id: unknown }[]>(),
-      Workspace.find(expired).sort({ deletedAt: 1 }).select("_id").limit(1).lean<{ _id: unknown }[]>(),
+      Board.find(expired)
+        .sort({ deletedAt: 1 })
+        .select("_id")
+        .limit(BATCH_SIZE)
+        .lean<{ _id: unknown }[]>(),
+      Workspace.find(expired)
+        .sort({ deletedAt: 1 })
+        .select("_id")
+        .limit(1)
+        .lean<{ _id: unknown }[]>(),
     ])
     await purgeBoards(boards)
     for (const space of spaces) {
       const workspaceId = String(space._id)
-      const spaceBoards = await Board.find({ workspaceId }).select("_id").limit(BATCH_SIZE).lean<{ _id: unknown }[]>()
+      const spaceBoards = await Board.find({ workspaceId })
+        .select("_id")
+        .limit(BATCH_SIZE)
+        .lean<{ _id: unknown }[]>()
       await purgeBoards(spaceBoards)
       if (!(await Board.exists({ workspaceId }))) {
         await Membership.deleteMany({ workspaceId })
         await Workspace.deleteOne({ _id: space._id, ...expired })
       }
     }
-  } catch (error) {
-    console.error("Could not run recycle bin cleanup", error)
+  } catch (error: unknown) {
+    console.error(
+      "[recycle-bin] Could not run recycle bin cleanup",
+      error instanceof Error ? error.name : "Unknown error",
+    )
   }
 }

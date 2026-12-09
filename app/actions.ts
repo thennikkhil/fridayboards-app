@@ -5,9 +5,18 @@ import { revalidatePath } from "next/cache"
 import { nanoid } from "nanoid"
 import { z } from "zod"
 import { connectDb } from "@/lib/db"
+import { getBoardWorkspace } from "@/lib/db/access"
+import { getInvitedBoard } from "@/lib/db/board-invite"
+import { WORKSPACE_INVITE_CODE, newWorkspaceInviteCode } from "@/lib/invite-codes"
 import { Board, Favorite, Membership, Workspace } from "@/lib/models"
 import type { BoardDoc, MembershipDoc } from "@/lib/models/types"
-import { createWorkspaceFor, getMemberWorkspace, getWorkspaces, isMember, requireUser } from "@/lib/session"
+import {
+  createWorkspaceFor,
+  getMemberWorkspace,
+  getWorkspaces,
+  isMember,
+  requireUser,
+} from "@/lib/session"
 import { spaceIcons, type SpaceIcon } from "@/lib/space-icons"
 import { recycleBinCutoff } from "@/lib/recycle-bin"
 
@@ -21,23 +30,27 @@ async function boardAccess(boardId: string, deleted = false) {
   }
   await connectDb()
   const board = await Board.findOne({
-    _id: boardId, deletedAt: deleted ? { $gt: recycleBinCutoff() } : null,
+    _id: boardId,
+    deletedAt: deleted ? { $gt: recycleBinCutoff() } : null,
   }).lean<BoardDoc>()
-  const workspace = board && await getMemberWorkspace(user.id, board.workspaceId)
+  const workspace = board && (await getBoardWorkspace(user.id, board))
   if (!board || !workspace) throw new Error("Not allowed")
   return { user, board, workspace }
 }
 
 async function ownedWorkspace(id: string) {
   const user = await requireUser()
-  const workspace = OBJECT_ID.test(id) && await getMemberWorkspace(user.id, id)
-  if (!workspace || workspace.ownerId !== user.id) throw new Error("Only the space owner can change its settings")
+  const workspace = OBJECT_ID.test(id) && (await getMemberWorkspace(user.id, id))
+  if (!workspace || workspace.ownerId !== user.id)
+    throw new Error("Only the space owner can change its settings")
   return { _id: id, ownerId: user.id, deletedAt: null }
 }
 
 export async function updateSpaceSettings(id: string, name: string, icon: SpaceIcon) {
   const filter = await ownedWorkspace(id)
-  await Workspace.updateOne(filter, { $set: { name: title.parse(name), icon: z.enum(spaceIcons).parse(icon) } })
+  await Workspace.updateOne(filter, {
+    $set: { name: title.parse(name), icon: z.enum(spaceIcons).parse(icon) },
+  })
   revalidatePath("/dashboard")
 }
 
@@ -78,18 +91,30 @@ export async function switchWorkspace(id: string) {
 export async function getSpaceInvite() {
   const user = await requireUser()
   const { current } = await getWorkspaces(user)
-  const space = await getMemberWorkspace(user.id, current.id)
+  let space = await getMemberWorkspace(user.id, current.id)
   if (!space) throw new Error("You no longer have access to this space")
+  if (!WORKSPACE_INVITE_CODE.test(space.inviteCode)) {
+    // Rotate legacy space codes because board links used to expose them.
+    space =
+      (await Workspace.findOneAndUpdate(
+        { _id: current.id, inviteCode: space.inviteCode, deletedAt: null },
+        { $set: { inviteCode: newWorkspaceInviteCode() } },
+        { new: true },
+      ).lean<typeof space>()) ?? (await getMemberWorkspace(user.id, current.id))
+    if (!space || !WORKSPACE_INVITE_CODE.test(space.inviteCode)) {
+      throw new Error("The workspace invite is no longer available")
+    }
+  }
   return { name: space.name, path: `/join/${encodeURIComponent(space.inviteCode)}` }
 }
 
 export async function createBoard(input: { title?: string; template?: string }) {
   const user = await requireUser()
-  const { current } = await getWorkspaces(user) // workspace derived on the server
+  const { current } = await getWorkspaces(user)
   const b = await Board.create({
     workspaceId: current.id,
     ownerId: user.id,
-    title: title.catch("Untitled masterpiece").parse(input.title ?? ""),
+    title: title.catch("Untitled board").parse(input.title ?? ""),
     template: input.template ?? "Blank canvas",
   })
   revalidatePath("/dashboard")
@@ -115,7 +140,12 @@ export async function updateBoardThumbnail(id: string, formData: FormData | null
     await Board.updateOne(filter, { $unset: { thumbnailData: 1, thumbnailVersion: 1 } })
   } else {
     const file = formData.get("thumbnail")
-    if (!(file instanceof File) || file.type !== "image/webp" || file.size < 20 || file.size > 200 * 1024) {
+    if (
+      !(file instanceof File) ||
+      file.type !== "image/webp" ||
+      file.size < 20 ||
+      file.size > 200 * 1024
+    ) {
       throw new Error("Invalid thumbnail")
     }
     const bytes = Buffer.from(await file.arrayBuffer())
@@ -141,10 +171,54 @@ async function manageableBoard(id: string, deleted = false) {
   return board
 }
 
+export async function getBoardInvite(id: string) {
+  const board = await manageableBoard(id)
+  const activeBoard = { _id: board._id, deletedAt: null }
+  const code = nanoid()
+  const issued = await Board.updateOne(
+    { ...activeBoard, inviteCode: null },
+    { $set: { inviteCode: code } },
+    { timestamps: false },
+  )
+  if (issued.matchedCount) return `/join/board/${code}`
+  const invite = await Board.findOne(activeBoard)
+    .select("inviteCode")
+    .lean<{ inviteCode?: string }>()
+  if (!invite?.inviteCode) throw new Error("The board invite is no longer available")
+  return `/join/board/${invite.inviteCode}`
+}
+
+export async function acceptBoardInvite(code: string) {
+  const user = await requireUser()
+  const board = await getInvitedBoard(code)
+  if (!board) redirect("/dashboard")
+  const result = await Board.updateOne(
+    { _id: board._id, workspaceId: board.workspaceId, inviteCode: code, deletedAt: null },
+    { $addToSet: { collaboratorIds: user.id }, $pull: { leftByUserIds: user.id } },
+    { timestamps: false },
+  )
+  if (!result.matchedCount) redirect("/dashboard")
+  redirect(`/board/${board._id}`)
+}
+
+export async function leaveBoard(id: string) {
+  const { user, board, workspace } = await boardAccess(id)
+  if (board.ownerId === user.id || workspace.ownerId === user.id) {
+    throw new Error("Board and space owners cannot leave this board")
+  }
+  await Board.updateOne(
+    { _id: board._id, deletedAt: null },
+    { $addToSet: { leftByUserIds: user.id }, $pull: { collaboratorIds: user.id } },
+    { timestamps: false },
+  )
+  revalidatePath("/dashboard")
+  revalidatePath(`/board/${board._id}`)
+}
+
 export async function deleteBoard(id: string) {
   const board = await manageableBoard(id)
   const now = new Date()
-  // Write through the collection so a cached Mongoose schema cannot strip the deletion marker.
+  // An old Mongoose schema can drop the deletion marker.
   const result = await Board.collection.updateOne(
     { _id: board._id, deletedAt: null },
     { $set: { deletedAt: now, updatedAt: now } },
@@ -170,25 +244,28 @@ export async function toggleFavorite(id: string) {
   revalidatePath("/dashboard")
 }
 
-/** Called from the join confirmation page (a POST), never from a plain GET. */
-export async function joinWorkspace(code: string, boardId?: string) {
+export async function joinWorkspace(code: string) {
   const user = await requireUser()
+  if (typeof code !== "string" || !WORKSPACE_INVITE_CODE.test(code)) redirect("/dashboard")
   await connectDb()
   const ws = await Workspace.findOne({ inviteCode: code, deletedAt: null }).lean<{ _id: unknown }>()
   if (!ws) redirect("/dashboard")
   const workspaceId = String(ws._id)
-  await Membership.updateOne({ workspaceId, userId: user.id }, { $setOnInsert: { role: "member" } }, { upsert: true })
+  await Membership.updateOne(
+    { workspaceId, userId: user.id },
+    { $setOnInsert: { role: "member" } },
+    { upsert: true },
+  )
   ;(await cookies()).set("ws", workspaceId, { path: "/", httpOnly: true, sameSite: "lax" })
-  redirect(boardId && OBJECT_ID.test(boardId) ? `/board/${boardId}` : "/dashboard")
+  redirect("/dashboard")
 }
 
-/** Owner-only: invalidates the old invite link by issuing a fresh code. */
 export async function rotateInviteCode(workspaceId: string) {
   const user = await requireUser()
   await connectDb()
   const m = await Membership.findOne({ workspaceId, userId: user.id }).lean<MembershipDoc>()
   if (m?.role !== "owner") throw new Error("Only the workspace owner can rotate the invite link")
-  const inviteCode = nanoid(10)
+  const inviteCode = newWorkspaceInviteCode()
   await Workspace.updateOne({ _id: workspaceId, deletedAt: null }, { inviteCode })
   revalidatePath("/dashboard")
   return inviteCode

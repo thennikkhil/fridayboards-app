@@ -6,7 +6,10 @@ on:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -14,11 +17,38 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Generate a temporary authentication secret
+        run: >-
+          node -e "const { appendFileSync } = require('node:fs');
+          const { randomBytes } = require('node:crypto');
+          appendFileSync(process.env.GITHUB_ENV, 'BETTER_AUTH_SECRET=' + randomBytes(32).toString('hex') + '\n')"
+      - run: npm run format:check
+      - run: npm run lint
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-        env:
-          MONGODB_URI: mongodb://localhost:27017/ci
-          BETTER_AUTH_SECRET: ci-secret-ci-secret-ci-secret-1234
-          BETTER_AUTH_URL: http://localhost:3000
-          LIVEBLOCKS_SECRET_KEY: sk_dev_ci
+      - name: Smoke test Windows development server
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $server = Start-Process npm.cmd -ArgumentList 'run', 'dev', '--', '--hostname', '127.0.0.1' -PassThru
+          try {
+            $ready = $false
+            for ($attempt = 0; $attempt -lt 30 -and -not $ready; $attempt++) {
+              if ($server.HasExited) { throw "Development server exited before serving the landing page." }
+              try {
+                $response = Invoke-WebRequest http://127.0.0.1:3000 -TimeoutSec 5
+                $ready = $response.Content.Contains("A whiteboard for study groups")
+              } catch {
+                Start-Sleep -Seconds 2
+              }
+            }
+            if (-not $ready) { throw "The landing page failed the Windows smoke test." }
+          } finally {
+            if (-not $server.HasExited) { taskkill /PID $server.Id /T /F }
+          }
+    env:
+      MONGODB_URI: mongodb://127.0.0.1:27017/ci
+      BETTER_AUTH_URL: http://localhost:3000
+      # Fixture for build and landing-page checks, which do not open a room.
+      LIVEBLOCKS_SECRET_KEY: sk_dev_ci

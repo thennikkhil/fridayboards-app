@@ -2,15 +2,16 @@
 import { useState, useTransition, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { Ellipsis, ImageOff, ImagePlus, Pencil, Settings, Star, Trash2 } from "lucide-react"
+import { Ellipsis, ImageOff, ImagePlus, Pencil, ArrowRight, Star, Trash2 } from "lucide-react"
 import { RecycleBin } from "./recycle-bin"
 import { BoardRenameDialog } from "./board-rename-dialog"
 import { BoardThumbnailDialog } from "./board-thumbnail-dialog"
 import type { RecycleBinItem } from "@/lib/recycle-bin"
-import { ProfileDialog } from "./profile-controls"
-import { SpaceMark, SpaceSettings, type SpaceSummary } from "./space-settings"
-import { createWorkspace, deleteBoard, switchWorkspace, toggleFavorite, updateBoardThumbnail } from "@/app/actions"
-import { Icon, Logo, type Page } from "./ui-kit"
+import { BoardPreviewCard } from "./dashboard/board-preview-card"
+import { DashboardSidebar } from "./dashboard/dashboard-sidebar"
+import type { SpaceSummary } from "./space-settings"
+import { deleteBoard, toggleFavorite, updateBoardThumbnail } from "@/app/actions"
+import { Icon, type Page } from "./ui-kit"
 
 export type BoardCard = {
   id: string
@@ -20,6 +21,7 @@ export type BoardCard = {
   people: string[]
   favorite: boolean
   owned: boolean
+  manageable: boolean
   thumbnailUrl?: string
 }
 export type DashData = {
@@ -51,169 +53,18 @@ function DashboardGreeting({ name }: { name: string }) {
   else if (hour >= 12) greeting = "Good afternoon"
   else if (hour >= 5) greeting = "Good morning"
 
-  const dateLabel = now?.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }).toUpperCase()
+  const dateLabel = now
+    ?.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })
+    .toUpperCase()
 
   return (
     <div>
       <span className="kicker">{dateLabel ?? "\u00a0"}</span>
       <h1>
-        {greeting}, {name.trim().split(/\s+/)[0]} <span className="tiny-sun" aria-hidden="true">✦</span>
+        {greeting}, {name.trim().split(/\s+/)[0]}
       </h1>
       <p>Pick up where you left off or start a new board.</p>
     </div>
-  )
-}
-
-function Sidebar({
-  go,
-  navigate,
-  active = "home",
-  data,
-  onError,
-}: {
-  go: (page: Page) => void
-  navigate: (path: string) => void
-  active?: string
-  data: DashData
-  onError: (msg: string) => void
-}) {
-  const router = useRouter()
-  const [isPending, start] = useTransition()
-  const view = (v: string) => navigate(v === "home" ? "/dashboard" : `/dashboard?view=${v}`)
-  const dots = ["coral", "blue", "yellow"]
-
-  const [profileOpen, setProfileOpen] = useState(false)
-  const [settingsOpen, setSettingsOpen] = useState(false)
-
-  // New workspace inline form
-  const [newSpaceOpen, setNewSpaceOpen] = useState(false)
-  const [newSpaceName, setNewSpaceName] = useState("")
-  const [spaceBusy, setSpaceBusy] = useState(false)
-  const spaceInputRef = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    if (newSpaceOpen) spaceInputRef.current?.focus()
-  }, [newSpaceOpen])
-
-  const submitNewSpace = async () => {
-    const name = newSpaceName.trim()
-    if (!name) return
-    setSpaceBusy(true)
-    try {
-      await createWorkspace(name)
-      router.refresh()
-      setNewSpaceOpen(false)
-      setNewSpaceName("")
-    } catch {
-      onError("Failed to create workspace")
-    } finally {
-      setSpaceBusy(false)
-    }
-  }
-
-  return (
-    <aside className="sidebar">
-      <Logo />
-      {active !== "mine" && active !== "shared" && active !== "favorites" && active !== "trash" && (
-        <button className="new-board" onClick={() => go("create")}>
-          <Icon name="plus" size={18} /> New board
-        </button>
-      )}
-      <nav aria-label="Board views">
-        <button
-          className={active === "home" ? "active" : ""}
-          onClick={() => view("home")}
-        >
-          <Icon name="home" />
-          Home
-        </button>
-        <button className={active === "mine" ? "active" : ""} onClick={() => view("mine")}>
-          <Icon name="board" />
-          My boards
-        </button>
-        <button className={active === "shared" ? "active" : ""} onClick={() => view("shared")}>
-          <Icon name="share" />
-          Shared with me
-        </button>
-        <button className={active === "favorites" ? "active" : ""} onClick={() => view("favorites")}>
-          <Icon name="star" />
-          Favorites
-        </button>
-        <button className={active === "trash" ? "active" : ""} aria-label="Recycle Bin" onClick={() => view("trash")}>
-          <Trash2 size={17} aria-hidden="true" />
-          Recycle Bin
-        </button>
-      </nav>
-      <div className="sidebar-label">
-        SPACES{" "}
-        <button
-          onClick={() => {
-            setNewSpaceOpen((o) => !o)
-            setNewSpaceName("")
-          }}
-          aria-label="New space"
-        >
-          <Icon name="plus" size={15} />
-        </button>
-      </div>
-      {newSpaceOpen && (
-        <div className="new-space-form">
-          <input
-            ref={spaceInputRef}
-            value={newSpaceName}
-            onChange={(e) => setNewSpaceName(e.target.value)}
-            placeholder="Space name…"
-            disabled={spaceBusy}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") submitNewSpace()
-              if (e.key === "Escape") { setNewSpaceOpen(false); setNewSpaceName("") }
-            }}
-          />
-          <button onClick={submitNewSpace} disabled={spaceBusy || !newSpaceName.trim()}>
-            {spaceBusy ? "…" : "Add"}
-          </button>
-          <button onClick={() => { setNewSpaceOpen(false); setNewSpaceName("") }}>✕</button>
-        </div>
-      )}
-      <nav>
-        {data.workspaces.map((w, i) => (
-          <button
-            key={w.id}
-            aria-label={w.name}
-            title={w.name}
-            className={w.id === data.current.id ? "active" : ""}
-            onClick={() => start(async () => {
-              try {
-                await switchWorkspace(w.id)
-                navigate("/dashboard")
-              } catch {
-                onError("Couldn't switch workspaces. Please try again.")
-              }
-            })}
-            disabled={isPending}
-          >
-            <SpaceMark icon={w.icon} color={dots[i % 3]} /> {isPending ? "Switching…" : w.name}
-          </button>
-        ))}
-      </nav>
-      <div className="sidebar-bottom">
-        <button type="button" className="space-settings-trigger" aria-label="Space settings" aria-haspopup="dialog"
-          title="Space settings" onClick={() => setSettingsOpen(true)}>
-          <Settings size={17} aria-hidden="true" /><span>Space settings</span>
-        </button>
-        <button type="button" className="user dashboard-profile" aria-label="View profile" aria-haspopup="dialog" onClick={() => setProfileOpen(true)}>
-          <span className="av a1">{data.user.name[0]?.toUpperCase()}</span>
-          <span className="profile-link-label"><b>{data.user.name}</b><small>View profile</small></span>
-          <Icon name="arrow" size={16} />
-        </button>
-        {profileOpen && (
-          <ProfileDialog user={data.user} workspace={data.current.name} onClose={() => setProfileOpen(false)} />
-        )}
-        {settingsOpen && (
-          <SpaceSettings key={data.current.id} space={data.current} onClose={() => setSettingsOpen(false)} />
-        )}
-      </div>
-    </aside>
   )
 }
 
@@ -221,36 +72,32 @@ export function Dashboard({ data }: { data: DashData }) {
   const router = useRouter()
   const [isPending, start] = useTransition()
   const navigate = (path: string) => start(() => router.push(path))
-  const go = (p: Page) => navigate(p === "create" ? "/create" : p === "landing" ? "/" : "/dashboard")
+  const go = (p: Page) =>
+    navigate(p === "create" ? "/create" : p === "landing" ? "/" : "/dashboard")
 
-  const collectionTitle = { mine: "My boards", shared: "Shared with me", favorites: "Your favorites", trash: "Recycle Bin" }[data.view]
+  const collectionTitle = {
+    mine: "My boards",
+    shared: "Shared with me",
+    favorites: "Your favorites",
+    trash: "Recycle Bin",
+  }[data.view]
   const trashView = data.view === "trash"
 
-  // Board opening loading state
   const [openingBoard, setOpeningBoard] = useState<string | null>(null)
   const open = (id: string) => {
     setOpeningBoard(id)
     navigate(`/board/${id}`)
   }
 
-  const openTemplate = (template: string) => navigate(`/create?template=${encodeURIComponent(template)}`)
+  const openTemplate = (template: string) =>
+    navigate(`/create?template=${encodeURIComponent(template)}`)
 
-  // Card context menu state
   const [cardMenuOpen, setCardMenuOpen] = useState<string | null>(null)
   const [boardToRename, setBoardToRename] = useState<BoardCard | null>(null)
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [actionBusy, setActionBusy] = useState(false)
   const [thumbnailBoardId, setThumbnailBoardId] = useState<string | null>(null)
 
-  // Error banner
-  const [error, setError] = useState("")
-  useEffect(() => {
-    if (!error) return
-    const t = setTimeout(() => setError(""), 3000)
-    return () => clearTimeout(t)
-  }, [error])
-
-  // Close menu on outside click
   const menuRef = useRef<HTMLDivElement>(null)
   const menuTriggerRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -271,9 +118,15 @@ export function Dashboard({ data }: { data: DashData }) {
 
   const handleFavorite = async (b: BoardCard) => {
     setActionBusy(true)
-    try { await toggleFavorite(b.id); router.refresh() }
-    catch { setError("Failed to update favourite") }
-    finally { setActionBusy(false); setCardMenuOpen(null) }
+    try {
+      await toggleFavorite(b.id)
+      router.refresh()
+    } catch {
+      toast.error("Failed to update favorite")
+    } finally {
+      setActionBusy(false)
+      setCardMenuOpen(null)
+    }
   }
 
   const handleRemoveThumbnail = async (boardId: string) => {
@@ -283,7 +136,7 @@ export function Dashboard({ data }: { data: DashData }) {
       router.refresh()
       setCardMenuOpen(null)
     } catch {
-      setError("Could not remove the thumbnail.")
+      toast.error("Could not remove the thumbnail.")
     } finally {
       setActionBusy(false)
     }
@@ -300,7 +153,7 @@ export function Dashboard({ data }: { data: DashData }) {
         action: { label: "View bin", onClick: () => navigate("/dashboard?view=trash") },
       })
     } catch {
-      setError("Couldn’t move this board to the Recycle Bin. Try again.")
+      toast.error("Couldn’t move this board to the Recycle Bin. Try again.")
     } finally {
       setActionBusy(false)
     }
@@ -312,9 +165,7 @@ export function Dashboard({ data }: { data: DashData }) {
   const [listView, setListView] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
   const sharedEmpty = data.view === "shared" && data.boards.length === 0
-  const boards = data.boards.filter((b) =>
-    b.title.toLowerCase().includes(query.toLowerCase()),
-  )
+  const boards = data.boards.filter((b) => b.title.toLowerCase().includes(query.toLowerCase()))
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (document.querySelector("dialog:modal")) return
@@ -329,35 +180,18 @@ export function Dashboard({ data }: { data: DashData }) {
 
   return (
     <div className="app-shell">
-      <Sidebar go={go} navigate={navigate} active={data.view} data={data} onError={setError} />
+      <DashboardSidebar
+        go={go}
+        navigate={navigate}
+        active={data.view}
+        data={data}
+        onError={toast.error}
+      />
       <main className="workspace">
         {isPending && (
           <div className="route-progress" role="status" aria-live="polite">
             <span className="route-spinner" aria-hidden="true" />
             Opening your workspace…
-          </div>
-        )}
-        {error && (
-          <div
-            className="error-banner"
-            role="alert"
-            style={{
-              position: "fixed",
-              top: 16,
-              left: "50%",
-              transform: "translateX(-50%)",
-              background: "var(--red, #e55)",
-              color: "#fff",
-              padding: "8px 20px",
-              borderRadius: 8,
-              zIndex: 9999,
-              display: "flex",
-              gap: 12,
-              alignItems: "center",
-            }}
-          >
-            {error}
-            <button onClick={() => setError("")} style={{ background: "none", border: "none", color: "#fff", cursor: "pointer", fontWeight: 700 }}>✕</button>
           </div>
         )}
         <header className="workspace-top">
@@ -377,14 +211,13 @@ export function Dashboard({ data }: { data: DashData }) {
             <section className="welcome-row">
               <DashboardGreeting name={data.user.name} />
               <div className="daily-note">
-                <b>tiny reminder</b>
-                <p>You don't need to have it all figured out.</p>
-                <span>— your board</span>
+                <b>Study tip</b>
+                <p>Start with one practice question. Ask a classmate to draw how they solved it.</p>
               </div>
             </section>
             <section className="quick-start">
               <div className="row-heading">
-                <h2>Start something</h2>
+                <h2>Start a board</h2>
                 <button onClick={() => go("create")}>
                   Browse all templates <Icon name="arrow" size={15} />
                 </button>
@@ -407,10 +240,14 @@ export function Dashboard({ data }: { data: DashData }) {
                   disabled={isPending}
                 >
                   <div>
-                    <span>IDEA</span><i>WHY?</i><b>→</b>
+                    <span>IDEA</span>
+                    <i>WHY?</i>
+                    <b>
+                      <ArrowRight size="1em" aria-hidden="true" />
+                    </b>
                   </div>
                   <b>Brainstorm</b>
-                  <small>Let it all out</small>
+                  <small>List your questions</small>
                 </button>
                 <button
                   className="template-card notes"
@@ -418,10 +255,13 @@ export function Dashboard({ data }: { data: DashData }) {
                   disabled={isPending}
                 >
                   <div>
-                    <i /><i /><i /><i />
+                    <i />
+                    <i />
+                    <i />
+                    <i />
                   </div>
                   <b>Study notes</b>
-                  <small>Learn it your way</small>
+                  <small>Review a topic</small>
                 </button>
                 <button
                   className="template-card map"
@@ -429,10 +269,12 @@ export function Dashboard({ data }: { data: DashData }) {
                   disabled={isPending}
                 >
                   <div>
-                    <span>goal</span><span>next</span><span>idea</span>
+                    <span>goal</span>
+                    <span>next</span>
+                    <span>idea</span>
                   </div>
                   <b>Mind map</b>
-                  <small>Connect the dots</small>
+                  <small>Link related concepts</small>
                 </button>
               </div>
             </section>
@@ -440,11 +282,7 @@ export function Dashboard({ data }: { data: DashData }) {
         )}
         <section className="recent">
           <div className="row-heading">
-            {collectionTitle ? (
-              <h1>{collectionTitle}</h1>
-            ) : (
-              <h2>Recent boards</h2>
-            )}
+            {collectionTitle ? <h1>{collectionTitle}</h1> : <h2>Recent boards</h2>}
             <div className={sharedEmpty || trashView ? "hidden" : "view-btns"}>
               <button
                 type="button"
@@ -468,7 +306,11 @@ export function Dashboard({ data }: { data: DashData }) {
           </div>
           {trashView && <RecycleBin items={data.recycleBin} query={query} />}
           {data.view === "mine" && boards.length === 0 && (
-            <p>{data.boards.length ? "No boards match your search." : "You don’t own any boards in this workspace yet."}</p>
+            <p>
+              {data.boards.length
+                ? "No boards match your search."
+                : "You don’t own any boards in this space yet."}
+            </p>
           )}
           {sharedEmpty && (
             <section className="shared-empty" aria-labelledby="shared-empty-title">
@@ -478,13 +320,14 @@ export function Dashboard({ data }: { data: DashData }) {
                   <span className="shared-empty-note yellow" />
                   <span className="shared-empty-note mint" />
                 </div>
-                <span className="shared-empty-spark">✦</span>
-                <span className="shared-empty-share"><Icon name="share" size={18} /></span>
+                <span className="shared-empty-share">
+                  <Icon name="share" size={18} />
+                </span>
               </div>
-              <h2 id="shared-empty-title">No boards to display</h2>
-              <p>You can start with a new board.</p>
+              <h2 id="shared-empty-title">No shared boards yet</h2>
+              <p>Accept a board invite from a classmate to find it here.</p>
               <button className="ink-btn" type="button" onClick={() => go("create")}>
-                Start creating <Icon name="arrow" size={16} />
+                Create a board <Icon name="arrow" size={16} />
               </button>
             </section>
           )}
@@ -492,97 +335,37 @@ export function Dashboard({ data }: { data: DashData }) {
             <p>No boards match your search.</p>
           )}
           {data.view === "favorites" && boards.length === 0 && (
-            <p>{data.boards.length ? "No favorites match your search." : "You haven’t added any favorites yet."}</p>
+            <p>
+              {data.boards.length
+                ? "No favorites match your search."
+                : "Mark a board as a favorite to find it here."}
+            </p>
           )}
           <div className={`boards-grid${listView ? " list" : ""}`}>
             {boards.map((board) => (
               <div key={board.id} style={{ position: "relative" }}>
-                <button
-                  className={`board-card${openingBoard === board.id ? " opening" : ""}`}
-                  onClick={() => open(board.id)}
-                  disabled={openingBoard === board.id}
-                  style={{ opacity: openingBoard === board.id ? 0.6 : 1, transition: "opacity .2s" }}
-                >
-                  <div className={`board-thumb ${board.kind}`}>
-                    {board.kind === "bio" && (
-                      <>
-                        <span className="cell c1" />
-                        <span className="cell c2" />
-                        <b>
-                          CELL
-                          <br />
-                          DIVISION
-                        </b>
-                        <i>mitosis →</i>
-                      </>
-                    )}
-                    {board.kind === "brand" && (
-                      <>
-                        <span className="swatch s1" />
-                        <span className="swatch s2" />
-                        <span className="swatch s3" />
-                        <em>
-                          soft / bold
-                          <br />
-                          human
-                        </em>
-                      </>
-                    )}
-                    {board.kind === "film" && (
-                      <>
-                        <div className="filmstrip">◼ ◼ ◼</div>
-                        <b>
-                          SPRING
-                          <br />
-                          WATCHLIST
-                        </b>
-                        <i>★★★★★</i>
-                      </>
-                    )}
-                    {board.kind === "thesis" && (
-                      <>
-                        <span>question</span>
-                        <span>research</span>
-                        <span>outline</span>
-                        <svg viewBox="0 0 200 80">
-                          <path d="M20 60c50-70 90 50 160-20" />
-                        </svg>
-                      </>
-                    )}
-                    {board.thumbnailUrl && (
-                      <img className="board-thumbnail-image" src={board.thumbnailUrl} alt="" loading="lazy" />
-                    )}
-                    {openingBoard === board.id && (
-                      <span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22 }}>⏳</span>
-                    )}
-                  </div>
-                  <div className="board-info">
-                    <div>
-                      <b>{board.title}</b>
-                      <small>{board.meta}</small>
-                    </div>
-                    <div className="mini-avatars">
-                      {board.people.map((p, i) => (
-                        <i className={`av a${i + 1}`} key={i}>
-                          {p}
-                        </i>
-                      ))}
-                    </div>
-                  </div>
-                </button>
+                <BoardPreviewCard
+                  board={board}
+                  opening={openingBoard === board.id}
+                  onOpen={() => open(board.id)}
+                />
                 <button
                   type="button"
                   className="card-menu"
                   aria-label={`Actions for ${board.title}`}
                   aria-expanded={cardMenuOpen === board.id}
-                  aria-controls={cardMenuOpen === board.id ? `board-actions-${board.id}` : undefined}
+                  aria-controls={
+                    cardMenuOpen === board.id ? `board-actions-${board.id}` : undefined
+                  }
                   ref={cardMenuOpen === board.id ? menuTriggerRef : undefined}
                   onClick={() => {
                     setCardMenuOpen(cardMenuOpen === board.id ? null : board.id)
                     setDeleteId(null)
                   }}
                 >
-                  {board.favorite && <Star className="card-favorite-mark" size={12} aria-hidden="true" />}
+                  {board.favorite && (
+                    <Star className="card-favorite-mark" size={12} aria-hidden="true" />
+                  )}
                   <Ellipsis size={17} aria-hidden="true" />
                 </button>
 
@@ -606,7 +389,14 @@ export function Dashboard({ data }: { data: DashData }) {
                         <strong>Move to Recycle Bin?</strong>
                         <p>You can restore this board within 30 days.</p>
                         <div className="card-action-footer">
-                          <button type="button" autoFocus onClick={() => setDeleteId(null)} disabled={actionBusy}>Cancel</button>
+                          <button
+                            type="button"
+                            autoFocus
+                            onClick={() => setDeleteId(null)}
+                            disabled={actionBusy}
+                          >
+                            Cancel
+                          </button>
                           <button
                             type="button"
                             className="card-action-primary card-action-danger"
@@ -619,7 +409,12 @@ export function Dashboard({ data }: { data: DashData }) {
                       </div>
                     ) : (
                       <>
-                        <button type="button" className="card-action" disabled={actionBusy} onClick={() => void handleFavorite(board)}>
+                        <button
+                          type="button"
+                          className="card-action"
+                          disabled={actionBusy}
+                          onClick={() => void handleFavorite(board)}
+                        >
                           <Star size={16} aria-hidden="true" />
                           {board.favorite ? "Remove from favorites" : "Add to favorites"}
                         </button>
@@ -666,7 +461,7 @@ export function Dashboard({ data }: { data: DashData }) {
                         >
                           <Pencil size={16} aria-hidden="true" /> Rename
                         </button>
-                        {(board.owned || data.current.owned) && (
+                        {board.manageable && (
                           <div className="card-action-divider">
                             <button
                               type="button"
